@@ -27,6 +27,7 @@ AM_CPPFLAGS += -DSYSTEM_HEADER_PREFIX=sys
 AM_CPPFLAGS += -DMM_JPEG_CONCURRENT_SESSIONS_COUNT=1
 AM_CPPFLAGS += -include sys/ioctl.h
 AM_CPPFLAGS += -include stdint.h
+AM_CPPFLAGS += -include math.h
 
 c_sources = \
     src/mm_jpeg_queue.c \
