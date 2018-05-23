@@ -330,6 +330,8 @@ typedef struct{
     uint8_t low_power_mode_supported;
     /* support for YUV over PIX intf */
     uint8_t use_pix_for_SOC;
+    /* support mono mode for bayer sensor*/
+    uint8_t is_bayer_mono;
 } cam_capability_t;
 
 typedef enum {

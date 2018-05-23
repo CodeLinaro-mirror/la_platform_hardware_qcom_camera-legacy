@@ -5246,7 +5246,12 @@ int32_t QCameraParameters::initDefaultParameters()
     setAecLock(VALUE_FALSE);
 
     // Set default AWB_LOCK lock value
-    setAwbLock(VALUE_FALSE);
+    if ((CAM_SENSOR_RAW == m_pCapability->sensor_type.sens_type) &&
+      (0 != m_pCapability->is_bayer_mono)) {
+      setAwbLock(VALUE_TRUE);
+    } else {
+      setAwbLock(VALUE_FALSE);
+    }
 
     // Set default Camera mode
     set(KEY_QC_CAMERA_MODE, 0);
