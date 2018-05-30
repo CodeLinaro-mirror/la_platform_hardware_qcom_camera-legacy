@@ -35,6 +35,10 @@ AM_CPPFLAGS += -DVENUS_PRESENT
 AM_CPPFLAGS += -DUBWC_PRESENT
 #endif
 
+	ifeq ($(KERNEL_VER), 4.9%)
+AM_CPPFLAGS += -DUSE_4_9_DEFS
+	endif
+
 AM_CPPFLAGS += -D_ANDROID_ -DQCAMERA_REDEFINE_LOG
 
 AM_CPPFLAGS += -D__unused="__attribute__((__unused__))"

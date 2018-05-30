@@ -1,4 +1,4 @@
-/* Copyright (c) 2012-2015, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2012-2015, 2018 The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -1368,7 +1368,7 @@ void get_sensor_info()
             continue;
         }
 
-        unsigned int num_entities = 1;
+        unsigned int num_entities = 0;
         while (1) {
             struct media_entity_desc entity;
             uint32_t temp;
@@ -1377,15 +1377,16 @@ void get_sensor_info()
             uint8_t is_yuv;
 
             memset(&entity, 0, sizeof(entity));
-            entity.id = num_entities++;
+            entity.id = num_entities | MEDIA_ENT_ID_FLAG_NEXT;
             rc = ioctl(dev_fd, MEDIA_IOC_ENUM_ENTITIES, &entity);
             if (rc < 0) {
                 CDBG("Done enumerating media entities\n");
                 rc = 0;
                 break;
             }
-            if(entity.type == MEDIA_ENT_T_V4L2_SUBDEV &&
-                entity.group_id == MSM_CAMERA_SUBDEV_SENSOR) {
+            num_entities = entity.id;
+            if(mm_camera_util_match_subdev_type(entity, MSM_CAMERA_SUBDEV_SENSOR,
+                MEDIA_ENT_T_V4L2_SUBDEV)) {
                 temp = entity.flags >> 8;
                 mount_angle = (temp & 0xFF) * 90;
                 facing = (temp & 0xFF00) >> 8;
@@ -1520,9 +1521,8 @@ uint8_t get_num_of_cameras()
 
     /* lock the mutex */
     pthread_mutex_lock(&g_intf_lock);
-
     while (1) {
-        uint32_t num_entities = 1U;
+        uint32_t num_entities = 0;
         char dev_name[32];
 
         snprintf(dev_name, sizeof(dev_name), "/dev/media%d", num_media_devices);
@@ -1549,18 +1549,18 @@ uint8_t get_num_of_cameras()
         while (1) {
             struct media_entity_desc entity;
             memset(&entity, 0, sizeof(entity));
-            entity.id = num_entities++;
-            CDBG_ERROR("entity id %d", entity.id);
+            entity.id = num_entities | MEDIA_ENT_ID_FLAG_NEXT;
             rc = ioctl(dev_fd, MEDIA_IOC_ENUM_ENTITIES, &entity);
             if (rc < 0) {
                 CDBG_ERROR("Done enumerating media entities");
                 rc = 0;
                 break;
             }
-            CDBG_ERROR("entity name %s type %d group id %d",
-                entity.name, entity.type, entity.group_id);
-            if (entity.type == MEDIA_ENT_T_V4L2_SUBDEV &&
-                entity.group_id == MSM_CAMERA_SUBDEV_SENSOR_INIT) {
+            num_entities = entity.id;
+            ALOGD("entity name %s type %x group id %d",
+                   entity.name, entity.type, entity.group_id);
+            if (mm_camera_util_match_subdev_type(entity, MSM_CAMERA_SUBDEV_SENSOR_INIT,
+                 MEDIA_ENT_T_V4L2_SUBDEV)) {
                 snprintf(subdev_name, sizeof(dev_name), "/dev/%s", entity.name);
                 break;
             }
@@ -1584,13 +1584,13 @@ uint8_t get_num_of_cameras()
     close(sd_fd);
     dev_fd = 0;
 
-
     num_media_devices = 0;
     while (1) {
-        uint32_t num_entities = 1U;
+        uint32_t num_entities = 0U;
         char dev_name[32];
 
         snprintf(dev_name, sizeof(dev_name), "/dev/media%d", num_media_devices);
+        ALOGD("media dev name %s", dev_name);
         dev_fd = open(dev_name, O_RDWR | O_NONBLOCK);
         if (dev_fd <= 0) {
             CDBG("Done discovering media devices\n");
@@ -1616,14 +1616,16 @@ uint8_t get_num_of_cameras()
         while (1) {
             struct media_entity_desc entity;
             memset(&entity, 0, sizeof(entity));
-            entity.id = num_entities++;
+            entity.id = num_entities | MEDIA_ENT_ID_FLAG_NEXT;
             rc = ioctl(dev_fd, MEDIA_IOC_ENUM_ENTITIES, &entity);
             if (rc < 0) {
                 CDBG("Done enumerating media entities\n");
                 rc = 0;
                 break;
             }
-            if(entity.type == MEDIA_ENT_T_DEVNODE_V4L && entity.group_id == QCAMERA_VNODE_GROUP_ID) {
+            num_entities = entity.id;
+            if(mm_camera_util_match_subdev_type(entity, QCAMERA_VNODE_GROUP_ID,
+                MEDIA_ENT_T_DEVNODE_V4L)) {
                 strlcpy(g_cam_ctrl.video_dev_name[num_cameras],
                      entity.name, sizeof(entity.name));
                 break;
@@ -1827,4 +1829,28 @@ mm_camera_vtbl_t * camera_open(uint8_t camera_idx)
         pthread_mutex_unlock(&g_intf_lock);
         return &cam_obj->vtbl;
     }
+}
+
+#ifdef USE_4_9_DEFS
+static int mm_camera_util_match_subdev_49(struct media_entity_desc entity,
+     uint32_t gid, uint32_t type __unused)
+{
+     return (entity.type == gid);
+}
+#else
+static int mm_camera_util_match_subdev(struct media_entity_desc entity,
+     uint32_t gid, uint32_t type)
+{
+     return (entity.type == type && entity.group_id == gid);
+}
+#endif
+
+int mm_camera_util_match_subdev_type(struct media_entity_desc entity,
+     uint32_t gid, uint32_t type)
+{
+     #ifdef USE_4_9_DEFS
+     return mm_camera_util_match_subdev_49(entity, gid, type);
+     #else
+     return mm_camera_util_match_subdev(entity, gid, type);
+     #endif
 }

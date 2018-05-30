@@ -45,6 +45,9 @@ ifneq ($(call is-platform-sdk-version-at-least,17),true)
 endif
 
 LOCAL_CFLAGS += -Wall -Wextra -Werror
+ifeq ($(TARGET_KERNEL_VERSION), 4.9)
+LOCAL_CFLAGS += -DUSE_4_9_DEFS
+endif
 
 LOCAL_SRC_FILES := $(MM_CAM_FILES)
 
