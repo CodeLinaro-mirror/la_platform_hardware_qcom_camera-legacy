@@ -47,11 +47,8 @@ libqcamera2_la_SOURCES = \
         QCameraThermalAdapter.cpp \
         wrapper/QualcommCamera.cpp
 
-libqcamera2_la_LIBADD = -ldl -lpthread -lglib-2.0 -lutils -lcutils -lhardware -lqdMetaData -lqservice -lbinder
-libqcamera2_la_LIBADD += -lcamera_client -llog -lhardware -lutils -lcutils -ldl
-libqcamera2_la_LIBADD += -lmmcamera_interface -lqdMetaData #-lmmjpeg_interface
-#libqcamera2_la_LIBADD += -lts_face_beautify_hal -lts_detected_face_hal
-libqcamera2_la_LIBADD += -lqdMetaData -lqservice -lbinder
+libqcamera2_la_LIBADD = -ldl -lpthread -lglib-2.0 -lutils -lcutils -lhardware -lmmcamera_interface  -lbinder -llog -lcamera_client
+#libqcamera2_la_LIBADD += -lqdMetaData -lqservice
 
 libqcamera2_la_LIBADD += ../stack/mm-camera-interface/libmmcamera_interface.la
 libqcamera2_la_LIBADD += ../stack/mm-jpeg-interface/libmmjpeg_interface.la

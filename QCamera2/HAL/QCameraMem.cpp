@@ -35,9 +35,7 @@
 #include <sys/mman.h>
 #include <utils/Errors.h>
 #include <utils/Trace.h>
-#include <gralloc_priv.h>
 #include <libstagefrighthw/QComOMXMetadata.h>
-#include <qdMetaData.h>
 
 #include "QCamera2HWI.h"
 #include "QCameraMem.h"
@@ -1221,7 +1219,7 @@ QCameraVideoMemory::QCameraVideoMemory(camera_request_memory getMemory, void* cb
     memset(mNativeHandle, 0, sizeof(mNativeHandle));
     mMetaBufCount = 0;
     //Set Default color conversion format
-    mUsage |= private_handle_t::PRIV_FLAGS_ITU_R_601_FR;
+    mUsage = 0;
 }
 
 /*===========================================================================
@@ -1322,7 +1320,7 @@ int QCameraVideoMemory::allocate(uint8_t count, size_t size)
         nh->data[1] = 0;
         nh->data[2] = (int)mMemInfo[i].size;
         //value for usage
-        nh->data[3] = mUsage | private_handle_t::PRIV_FLAGS_ITU_R_601_FR;
+        nh->data[3] = mUsage;
         nh->data[4] = 0; //dummy value for timestamp in non-batch mode
         nh->data[5] = mFormat;
         nh->data[6] = i;//buffer index
@@ -1391,7 +1389,7 @@ int QCameraVideoMemory::allocateMore(uint8_t count, size_t size)
         nh->data[1] = 0;
         nh->data[2] = (int)mMemInfo[i].size;
         //value for usage
-        nh->data[3] = mUsage | private_handle_t::PRIV_FLAGS_ITU_R_601_FR;
+        nh->data[3] = mUsage;
         nh->data[4] = 0; //dummy value for timestamp in non-batch mode
         nh->data[5] = mFormat;
         nh->data[6] = i;//buffer index
@@ -1781,7 +1779,7 @@ int QCameraGrallocMemory::allocate(uint8_t count, size_t /*size*/)
          goto end;
     }
 
-    gralloc_usage = GRALLOC_USAGE_HW_CAMERA_WRITE | GRALLOC_USAGE_PRIVATE_IOMMU_HEAP;
+    gralloc_usage = 0;
     err = mWindow->set_usage(mWindow, gralloc_usage);
     if(err != 0) {
         /* set_usage error out */
@@ -1829,10 +1827,9 @@ int QCameraGrallocMemory::allocate(uint8_t count, size_t /*size*/)
             goto end;
         }
 
-        mPrivateHandle[cnt] =
-            (struct private_handle_t *)(*mBufferHandle[cnt]);
+        mPrivateHandle[cnt] =NULL;
+
         //update max fps info
-        setMetaData(mPrivateHandle[cnt], UPDATE_REFRESH_RATE, (void*)&mMaxFPS);
         mMemInfo[cnt].main_ion_fd = open("/dev/ion", O_RDONLY);
         if (mMemInfo[cnt].main_ion_fd < 0) {
             ALOGE("%s: failed: could not open ion device", __func__);
@@ -1855,7 +1852,7 @@ int QCameraGrallocMemory::allocate(uint8_t count, size_t /*size*/)
             ret = UNKNOWN_ERROR;
             goto end;
         } else {
-            ion_info_fd.fd = mPrivateHandle[cnt]->fd;
+            ion_info_fd.fd =  0;
             if (ioctl(mMemInfo[cnt].main_ion_fd,
                       ION_IOC_IMPORT, &ion_info_fd) < 0) {
                 ALOGE("%s: ION import failed\n", __func__);
@@ -1881,18 +1878,7 @@ int QCameraGrallocMemory::allocate(uint8_t count, size_t /*size*/)
                 goto end;
             }
         }
-        mCameraMemory[cnt] =
-            mGetMemory(mPrivateHandle[cnt]->fd,
-                    (size_t)mPrivateHandle[cnt]->size,
-                    1,
-                    mCallbackCookie);
-        CDBG("%s: idx = %d, fd = %d, size = %d, offset = %d",
-              __func__, cnt, mPrivateHandle[cnt]->fd,
-              mPrivateHandle[cnt]->size,
-              mPrivateHandle[cnt]->offset);
-        mMemInfo[cnt].fd = mPrivateHandle[cnt]->fd;
-        mMemInfo[cnt].size = (size_t)mPrivateHandle[cnt]->size;
-        mMemInfo[cnt].handle = ion_info_fd.handle;
+        mCameraMemory[cnt] = NULL;
     }
     mBufferCount = count;
 
