@@ -33,6 +33,8 @@
 #include <hardware/camera.h>
 #include <utils/Mutex.h>
 #include <utils/List.h>
+#include <gbm_priv.h>
+#include <gbm.h>
 
 extern "C" {
 #include <sys/types.h>
@@ -46,6 +48,10 @@ extern "C" {
 #ifndef VIDEO_METADATA_NUM_COMMON_INTS
 #define VIDEO_METADATA_NUM_COMMON_INTS 1
 #endif
+
+#define FB_DEVICE_NAME1 "/dev/fb0"
+#define FB_DEVICE_NAME2 "/dev/graphics/fb0"
+#define DRM_DEVICE_NAME "/dev/dri/card0"
 
 namespace qcamera {
 
@@ -213,6 +219,53 @@ private:
     uint8_t mMetaBufCount;
     native_handle_t *mNativeHandle[MM_CAMERA_MAX_NUM_FRAMES];
     int mUsage, mFormat;
+};
+
+// GenericBuffererMemory Implementation - GBM allocation
+class QCameraGenericBufferMemory: public QCameraMemory{
+public:
+    QCameraGenericBufferMemory(camera_request_memory getMemory,
+        void* cbCookie);
+    virtual ~QCameraGenericBufferMemory();
+    virtual void deallocate();
+    virtual int allocate(uint8_t count, size_t size);
+    virtual int allocateMore(uint8_t count, size_t size);
+    virtual camera_memory_t *getMemory(uint32_t index, bool metadata) const;
+    virtual int cacheOps(uint32_t index, unsigned int cmd);
+    virtual int getRegFlags(uint8_t *regFlags) const;
+    virtual int getMatchBufIndex(const void *opaque, bool metadata) const;
+    virtual void *getPtr(uint32_t index) const;
+    void setMaxFPS(int maxFPS);
+    native_handle_t *getNativeHandle(uint32_t index, bool metadata = true);
+    int closeNativeHandle(const void *data, bool metadata);
+    static int closeNativeHandle(const void *data);
+
+    // GBM specifig implementation
+    int openGBMDevice();
+    int GetGbmFormat(int user_format);
+    void setStreaminfo(int width, int height, int stride, int scanline, int format, int maxFPS,
+      bool recordingHint, bool StoreMetaInFrame);
+    struct gbm_bo* AllocateGbmBufferObj(int width, int height,int format);
+    struct gbm_bo *AllocateGbmBuffer(QCameraMemInfo *mMemInfo, int mWidth, int mHeight,int mFormat, int mStride);
+    void AllocateNativeHandle( struct gbm_bo *bo);
+    void FreeGbmBufferObj(struct gbm_bo *m_pGbmBuffObject);
+    int getMetabufferCount();
+
+private:
+    int gbmDeviceFD; // GBM device FD
+    struct gbm_device *gbmDeviceObj; // GBM device object
+    int mWidth, mHeight, mFormat, mStride, mScanline, mMaxFPS; //parameter for GBM configuration
+    int mRecordingHint;
+    int mStoreMetaInFrame;
+    int mMetaBufCount;
+    camera_request_memory mGetMemory;
+    native_handle_t *mNativeHandle[MM_CAMERA_MAX_NUM_FRAMES];
+    struct gbm_bo  *mGbmBuffObject[MM_CAMERA_MAX_NUM_FRAMES];
+
+protected:
+    camera_memory_t *mMetadata[MM_CAMERA_MAX_NUM_FRAMES];
+    camera_memory_t *mCameraMemory[MM_CAMERA_MAX_NUM_FRAMES];
+    void* mCallbackCookie;
 };
 
 // Gralloc Memory is acquired from preview window
