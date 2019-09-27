@@ -45,6 +45,8 @@ struct hw_device_t * hw_device = &hw_dev;
 static void *libptr;
 camera_memory_t * handle;
 
+int recording_hint = 0;
+
 int (*hal_get_number_of_cameras)();
 int (*hal_camera_device_open)(const struct hw_module_t* module, const char* id,
     struct hw_device_t** device);
@@ -62,6 +64,7 @@ int (*hal_disable_msg_type)(struct camera_device *, int32_t msg_type);
 int (*hal_msg_type_enabled)(struct camera_device *, int32_t msg_type);
 int (*hal_preview_enabled)(struct camera_device *);
 int (*hal_store_meta_data_in_buffers)(struct camera_device *, int enable);
+int (*hal_release_preview_frame)(struct camera_device *, const void *opaque);
 int (*hal_start_recording)(struct camera_device *);
 int (*hal_stop_recording)(struct camera_device *);
 int (*hal_recording_enabled)(struct camera_device *);
@@ -109,11 +112,11 @@ int HAL_init()
     *(void **)&(hal_preview_enabled) = dlsym(libptr, "preview_enabled");
     *(void **)&(hal_store_meta_data_in_buffers) = dlsym(libptr,
         "store_meta_data_in_buffers");
+    *(void **)&(hal_release_preview_frame) = dlsym(libptr,"release_preview_frame");
     *(void **)&(hal_start_recording) = dlsym(libptr, "start_recording");
     *(void **)&(hal_stop_recording) = dlsym(libptr, "stop_recording");
     *(void **)&(hal_recording_enabled) = dlsym(libptr, "recording_enabled");
-    *(void **)&(hal_release_recording_frame) = dlsym(libptr,
-        "release_recording_frame");
+    *(void **)&(hal_release_recording_frame) = dlsym(libptr,"release_recording_frame");
     *(void **)&(hal_auto_focus) = dlsym(libptr, "auto_focus");
     *(void **)&(hal_cancel_auto_focus) = dlsym(libptr, "cancel_auto_focus");
     *(void **)&(hal_take_picture) = dlsym(libptr, "take_picture");
@@ -129,6 +132,7 @@ int HAL_init()
         || !hal_set_CallBacks || !hal_set_preview_window || !hal_enable_msg_type
         || !hal_disable_msg_type || !hal_msg_type_enabled
         || !hal_preview_enabled || !hal_store_meta_data_in_buffers
+        || !hal_release_preview_frame
         || !hal_start_recording || !hal_stop_recording || !hal_recording_enabled
         || !hal_release_recording_frame || !hal_auto_focus
         || !hal_cancel_auto_focus || !hal_take_picture || !hal_cancel_picture
@@ -256,6 +260,16 @@ int store_meta_data_in_buffers(int enable)
     ALOGV("X %s ret= %d\n", __func__, ret);
     return ret;
 }
+
+int release_preview_frame(const void *opaque)
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_release_preview_frame((struct camera_device *)hw_device,
+        opaque);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
 
 int start_recording()
 {
@@ -399,7 +413,10 @@ void __data_cb(int32_t msg_type, const camera_memory_t *data,
         (unsigned int *)data, (unsigned int *)metadata, index);
 
     if (msg_type & CAMERA_MSG_PREVIEW_FRAME) {
-        ALOGV("%s:%d: CAMERA_MSG_PREVIEW_FRAME", __func__, __LINE__);
+        ALOGV("%s:%d: CAMERA_MSG_PREVIEW_FRAME recording_hint %d", __func__, __LINE__, recording_hint);
+        if (recording_hint) {
+            release_preview_frame(data->data);
+        }
     }
 
     if (msg_type & CAMERA_MSG_RAW_IMAGE) {
@@ -423,8 +440,12 @@ void __data_cb_timestamp(nsecs_t timestamp, int32_t msg_type,
     ALOGV("timestamp %ld msg_type 0x%x, data %p, index %d \n", (long)timestamp,
         msg_type, (unsigned int *)data, index);
 
+
     if (msg_type & CAMERA_MSG_PREVIEW_FRAME) {
-        ALOGV("%s:%d: CAMERA_MSG_PREVIEW_FRAME", __func__, __LINE__);
+        ALOGV("%s:%d: CAMERA_MSG_PREVIEW_FRAME : recording_hint %d", __func__, __LINE__, recording_hint);
+        if (recording_hint) {
+            release_preview_frame(data->data);
+        }
     }
 
     if (msg_type & CAMERA_MSG_RAW_IMAGE) {
@@ -436,7 +457,7 @@ void __data_cb_timestamp(nsecs_t timestamp, int32_t msg_type,
     }
 
     if (msg_type & CAMERA_MSG_VIDEO_FRAME) {
-        ALOGV("%s:%d: CAMERA_MSG_VIDEO_FRAME", __func__, __LINE__);
+        ALOGV("%s:%d: CAMERA_MSG_VIDEO_FRAME ", __func__, __LINE__);
         release_recording_frame(data->data);
     }
 }
@@ -532,6 +553,42 @@ int main(int argc, char *argv[])
     int rc = 0;
     int camera_id = 0;
 
+    bool use_case_single_preview = false;
+    bool use_case_single_encoding = false;
+    bool use_case_preview_and_encoding = false;
+    bool use_case_dual_encoding = false;
+
+    if (argc == 1 || argc > 2) {
+        printf("Invalid Input\n");
+        return 0;
+    } else if (!strncmp(argv [1], "--h", 3) ||
+        !strncmp(argv [1], "--H",6)  ||
+        !strncmp(argv [1], "--help",6) ||
+        !strncmp(argv [1], "--Help",6)) {
+        printf("single stream preview            :1\n");
+        printf("single stream encoding           :2\n");
+        printf("Two streams preview and encoding :3\n");
+        printf("Two stream encoding              :4\n");
+        return 0;
+    } else if (atoi(argv[1]) < 0 || atoi(argv[1]) > 4) {
+        printf("Invalid Input\n");
+        return 0;
+    }
+
+    if (atoi(argv[1]) == 1) {
+        use_case_single_preview = true;
+        printf("use_case_single_preview selected\n");
+    } else if (atoi(argv[1]) == 2) {
+        use_case_single_encoding = true;
+        printf("use_case_single_encoding selected\n");
+    } else if (atoi(argv[1]) == 3) {
+        use_case_preview_and_encoding = true;
+        printf("use_case_preview_and_encoding selected\n");
+    } else if (atoi(argv[1]) == 4) {
+        use_case_dual_encoding = true;
+        printf("use_case_dual_encoding selected\n");
+    }
+
     char value[PROPERTY_VALUE_MAX];
     property_get("persist.camera.id", value, "0");
     camera_id = atoi(value);
@@ -568,6 +625,25 @@ int main(int argc, char *argv[])
     camera_paramters.set("no-display-mode", "1");
     camera_paramters.set("preview-size", "640x480");
     camera_paramters.set("video-size", "320x240");
+    camera_paramters.set("recording-hint", "false");
+    camera_paramters.set("store-meta-data-in-buffers", "false");
+    if (use_case_single_encoding || use_case_dual_encoding) {
+      camera_paramters.set("recording-hint", "true");
+      camera_paramters.set("store-meta-data-in-buffers", "true");
+      store_meta_data_in_buffers(1);
+      printf("recording-hint [TRUE]\n");
+      printf("store-meta-data-in-buffers [TRUE]\n");
+    } else {
+        printf("recording-hint [FALSE]\n");
+        printf("store-meta-data-in-buffers [FALSE]\n");
+    }
+
+    ALOGV("%s:%d: recording-hint: %s ", __func__, __LINE__, camera_paramters.get("recording-hint"));
+    ALOGV("%s:%d: store-meta-data-in-buffers: %s ", __func__, __LINE__, camera_paramters.get("store-meta-data-in-buffers"));
+    if(!strncmp(camera_paramters.get("recording-hint"), "true", 4)) {
+        recording_hint = 1;
+    }
+    ALOGV("%s:%d: recording-hint: %d ", __func__, __LINE__, recording_hint);
     set_parameters(camera_paramters.flatten().string());
 
     uint32_t msg_type =
@@ -589,42 +665,123 @@ int main(int argc, char *argv[])
 
     enable_msg_type(msg_type);
 
-    rc = start_preview();
-    if (rc) {
-        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
-        return -1;
+
+    if (use_case_single_preview) {
+
+        printf("Single stream preview \n");
+
+        printf("start_preview \n");
+        rc = start_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+
+        sleep(5);
+
+        printf("stop_preview\n");
+        rc = stop_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+
     }
 
-    sleep(5);
+    else if (use_case_single_encoding) {
 
-    rc = start_recording();
-    if (rc) {
-        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
-        return -1;
+       printf("Single stream stream encoding \n");
+
+       printf("start_preview \n");
+        rc = start_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(5);
+
+        printf("stop_preview\n");
+        rc = stop_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+
     }
 
-    sleep(5);
+    else if (use_case_preview_and_encoding) {
 
-    rc = stop_recording();
-    if (rc) {
-        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
-        return -1;
+       printf("two streams preview and encoding \n");
+
+       printf("start_preview \n");
+        rc = start_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(5);
+
+        printf("start_recording\n");
+        //store_meta_data_in_buffers(1);
+        //printf("store-meta-data-in-buffers [TRUE]\n");
+
+        rc = start_recording();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(5);
+
+        printf("stop_recording\n");
+        rc = stop_recording();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(5);
+
+        printf("stop_preview\n");
+        rc = stop_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+
     }
+    else {
 
-    sleep(5);
+       printf("two streams encoding\n");
 
-    rc = start_recording();
-    if (rc) {
-        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
-        return -1;
-    }
+       printf("start_preview \n");
+        rc = start_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(5);
 
-    sleep(5);
+        printf("start_recording\n");
+        rc = start_recording();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(5);
 
-    rc = stop_preview();
-    if (rc) {
-        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
-        return -1;
+        printf("stop_recording\n");
+        rc = stop_recording();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(5);
+
+        printf("stop_preview\n");
+        rc = stop_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
     }
 
     rc = close_camera_device();
