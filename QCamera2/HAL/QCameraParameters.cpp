@@ -775,6 +775,7 @@ QCameraParameters::QCameraParameters()
       m_bZslMode_new(false),
       m_bRecordingHint(false),
       m_bRecordingHint_new(false),
+      m_initialRecordingHint(false),
       m_bHistogramEnabled(false),
       m_bLongshotEnabled(false),
       m_nFaceProcMask(0),
@@ -877,6 +878,7 @@ QCameraParameters::QCameraParameters(const String8 &params)
     m_bZslMode_new(false),
     m_bRecordingHint(false),
     m_bRecordingHint_new(false),
+    m_initialRecordingHint(false),
     m_bHistogramEnabled(false),
     m_bLongshotEnabled(false),
     m_nFaceProcMask(0),
@@ -3936,6 +3938,8 @@ int32_t QCameraParameters::setRecordingHint(const QCameraParameters& params)
                     str);
             if(value != NAME_NOT_FOUND){
                 updateParamEntry(KEY_RECORDING_HINT, str);
+                m_initialRecordingHint = value;
+                ALOGE("Setting m_initialRecordingHint to : %d",value);
                 setRecordingHintValue(value);
                 return NO_ERROR;
             } else {

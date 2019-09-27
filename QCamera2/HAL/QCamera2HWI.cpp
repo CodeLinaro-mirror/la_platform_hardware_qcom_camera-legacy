@@ -399,6 +399,8 @@ int QCamera2HardwareInterface::store_meta_data_in_buffers(
                 struct camera_device *device, int enable)
 {
     int ret = NO_ERROR;
+    CDBG_HIGH("%s: E ", __func__);
+
     QCamera2HardwareInterface *hw =
         reinterpret_cast<QCamera2HardwareInterface *>(device->priv);
     if (!hw) {
@@ -414,6 +416,8 @@ int QCamera2HardwareInterface::store_meta_data_in_buffers(
         ret = apiResult.status;
     }
     hw->unlockAPI();
+
+    CDBG_HIGH("%s: X ret %d", __func__, ret );
 
     return ret;
 }
@@ -445,7 +449,7 @@ void QCamera2HardwareInterface::release_preview_frame(
         ALOGE("%s: Error!! Frame info is NULL", __func__);
         return;
     }
-    CDBG("%s: E", __func__);
+    CDBG_HIGH("%s: E", __func__);
 
     hw->lockAPI();
     qcamera_api_result_t apiResult;
@@ -454,7 +458,7 @@ void QCamera2HardwareInterface::release_preview_frame(
         hw->waitAPIResult(QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME, &apiResult);
     }
     hw->unlockAPI();
-    CDBG("%s: X", __func__);
+    CDBG_HIGH("%s: X ret %d", __func__, ret );
 }
 
 /*===========================================================================
@@ -1037,6 +1041,7 @@ QCamera2HardwareInterface::QCamera2HardwareInterface(uint32_t cameraId)
       mPreviewWindow(NULL),
       mMsgEnabled(0),
       mStoreMetaDataInFrame(0),
+      mStoreMetaDataInFramePrev(0),
       m_stateMachine(this),
       m_smThreadActive(true),
       m_postprocessor(this),
@@ -1777,11 +1782,30 @@ QCameraMemory *QCamera2HardwareInterface::allocateStreamBuf(
     case CAM_STREAM_TYPE_PREVIEW:
         {
             if (isNoDisplayMode()) {
+#if 0
+                ALOGE("CAM_STREAM_TYPE_PREVIEW ::using ION");
                 mem = new QCameraStreamMemory(mGetMemory,
                         mCallbackCookie,
                         bCachedMem,
                         (bPoolMem) ? &m_memoryPool : NULL,
                         stream_type);
+#else if
+                bool bRecordingHint = mParameters.getRecordingHintValue();
+                bool bStoreMetaDataInFrame = mStoreMetaDataInFrame;
+                ALOGE(" CAM_STREAM_TYPE_VIDEO :RecordingHint %d StoreMetaInframe", bRecordingHint, bStoreMetaDataInFrame);
+                ALOGE("CAM_STREAM_TYPE_PREVIEW ::using GBM");
+                cam_dimension_t dim;
+                int minFPS, maxFPS;
+                QCameraGenericBufferMemory *gbmMemory = NULL;
+                gbmMemory = new QCameraGenericBufferMemory(mGetMemory, mCallbackCookie);
+                mParameters.getStreamDimension(stream_type, dim);
+                mParameters.getPreviewFpsRange(&minFPS, &maxFPS);
+                if (gbmMemory) {
+                    gbmMemory->setStreaminfo( dim.width, dim.height, stride, scanline,
+                        mParameters.getPreviewHalPixelFormat(), maxFPS, bRecordingHint, bStoreMetaDataInFrame);
+                }
+                mem = gbmMemory;
+#endif
             } else {
                 cam_dimension_t dim;
                 int minFPS, maxFPS;
@@ -1838,6 +1862,7 @@ QCameraMemory *QCamera2HardwareInterface::allocateStreamBuf(
     case CAM_STREAM_TYPE_VIDEO:
         {
             //Use uncached allocation by default
+#if 0
             bCachedMem = mParameters.isVideoBuffersCached();
             CDBG_HIGH("%s: %s video buf allocated ", __func__,
                     (bCachedMem == 0) ? "Uncached" : "Cached" );
@@ -1848,6 +1873,25 @@ QCameraMemory *QCamera2HardwareInterface::allocateStreamBuf(
             videoMemory->setVideoInfo(usage, fmt);
 
             mem = videoMemory;
+#else if
+            bool bRecordingHint = mParameters.getRecordingHintValue();
+            bool bStoreMetaDataInFrame = mStoreMetaDataInFrame;
+            ALOGE(" CAM_STREAM_TYPE_VIDEO :RecordingHint %d StoreMetaInframe", bRecordingHint, bStoreMetaDataInFrame);
+            ALOGE("CAM_STREAM_TYPE_VIDEO ::using GBM");
+            cam_dimension_t dim;
+            int minFPS, maxFPS;
+            cam_format_t fmt;
+            mParameters.getStreamFormat(CAM_STREAM_TYPE_VIDEO,fmt);
+            QCameraGenericBufferMemory *gbmMemory = NULL;
+            gbmMemory = new QCameraGenericBufferMemory(mGetMemory, mCallbackCookie);
+            mParameters.getStreamDimension(stream_type, dim);
+            mParameters.getPreviewFpsRange(&minFPS, &maxFPS);
+            if (gbmMemory) {
+                gbmMemory->setStreaminfo( dim.width, dim.height, stride, scanline, fmt, maxFPS,
+                    bRecordingHint, bStoreMetaDataInFrame);
+            }
+            mem = gbmMemory;
+#endif
         }
         break;
     case CAM_STREAM_TYPE_DEFAULT:
@@ -2222,6 +2266,7 @@ int QCamera2HardwareInterface::stopPreview()
 int QCamera2HardwareInterface::storeMetaDataInBuffers(int enable)
 {
     mStoreMetaDataInFrame = enable;
+    CDBG_HIGH("%s: Setting mStoreMetaDataInFrame = %d", __func__,enable);
     return NO_ERROR;
 }
 
@@ -2242,7 +2287,7 @@ int QCamera2HardwareInterface::releasePreviewFrame(const void * opaque)
     int32_t rc = UNKNOWN_ERROR;
     QCameraPreviewChannel *pChannel =
         (QCameraPreviewChannel *)m_channels[QCAMERA_CH_TYPE_PREVIEW];
-    CDBG("%s: opaque data = %p", __func__,opaque);
+    CDBG_HIGH("%s: opaque data = %p", __func__,opaque);
     if(pChannel != NULL) {
         rc = pChannel->releaseFrame(opaque, mStoreMetaDataInFrame > 0);
     }
@@ -2306,7 +2351,9 @@ int QCamera2HardwareInterface::startRecording()
     }
 
     if (rc == NO_ERROR) {
-        rc = startChannel(QCAMERA_CH_TYPE_VIDEO);
+       mStoreMetaDataInFrame = 1;
+       CDBG_HIGH("%s: Setting mStoreMetaDataInFrame = %d", __func__,mStoreMetaDataInFrame);
+       rc = startChannel(QCAMERA_CH_TYPE_VIDEO);
     }
 
 #ifdef HAS_MULTIMEDIA_HINTS
@@ -5693,6 +5740,7 @@ int32_t QCamera2HardwareInterface::preparePreview()
 {
     ATRACE_CALL();
     int32_t rc = NO_ERROR;
+    ALOGE("E: %s", __func__);
 
     if (mParameters.isZSLMode() && mParameters.getRecordingHintValue() !=true) {
         rc = addChannel(QCAMERA_CH_TYPE_ZSL);
@@ -5746,6 +5794,7 @@ int32_t QCamera2HardwareInterface::preparePreview()
             waitDefferedWork(mMetadataJob);
         }
     }
+    ALOGE(": %s", __func__);
 
     return rc;
 }

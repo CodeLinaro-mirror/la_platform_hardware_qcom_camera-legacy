@@ -829,11 +829,11 @@ int32_t QCameraStream::bufDone(const void *opaque, bool isMetaData)
     int32_t rc = NO_ERROR;
     int index = -1;
 
-    QCameraVideoMemory *lVideoMem = NULL;
+    QCameraGenericBufferMemory *lVideoMem = NULL;
     if (mStreamInfo != NULL &&
         mStreamInfo->streaming_mode == CAM_STREAMING_MODE_BATCH) {
             index = mStreamBatchBufs->getMatchBufIndex(opaque, TRUE);
-            lVideoMem = (QCameraVideoMemory *)mStreamBatchBufs;
+            lVideoMem = (QCameraGenericBufferMemory *)mStreamBatchBufs;
             if (index == -1 || index >= mNumBufs || mBufDefs == NULL) {
                 ALOGE("%s: Cannot find buf for opaque data = %p", __func__, opaque);
                 return BAD_INDEX;
@@ -855,9 +855,10 @@ int32_t QCameraStream::bufDone(const void *opaque, bool isMetaData)
 #endif
         } else {
             index = mStreamBufs->getMatchBufIndex(opaque, isMetaData);
-            lVideoMem = (QCameraVideoMemory *)mStreamBufs;
+            lVideoMem = (QCameraGenericBufferMemory *)mStreamBufs;
             if (index == -1 || index >= mNumBufs || mBufDefs == NULL) {
-                ALOGE("%s: Cannot find buf for opaque data = %p", __func__, opaque);
+                ALOGE("%s: index %d mNumBufs %d mBufDefs %pCannot find buf for opaque data = %p",
+                    __func__, opaque, index, mNumBufs, mBufDefs);
                 return BAD_INDEX;
             }
             CDBG("%s: Buffer Index = %d, Frame Idx = %d", __func__, index,

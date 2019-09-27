@@ -625,6 +625,7 @@ public:
     uint8_t getNumOfExtraHDROutBufsIfNeeded();
     uint8_t getBurstNum();
     bool getRecordingHintValue() {return m_bRecordingHint;}; // return local copy of video hint
+    bool getIntialRecordingHint()  { return m_initialRecordingHint; }
     int setRecordingHintValue(int32_t value); // set local copy of video hint and send to server
                                               // no change in parameters value
     uint32_t getJpegQuality();
@@ -965,6 +966,7 @@ private:
     bool m_bZslMode_new;
     bool m_bRecordingHint;          // local copy of recording hint
     bool m_bRecordingHint_new;
+    bool m_initialRecordingHint;
     bool m_bHistogramEnabled;       // if histogram is enabled
     bool m_bLongshotEnabled;        // if longshot is enabled
     uint32_t m_nFaceProcMask;       // face process mask
