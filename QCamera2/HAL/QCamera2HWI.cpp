@@ -81,6 +81,7 @@ camera_device_ops_t QCamera2HardwareInterface::mCameraOps = {
     stop_preview:               QCamera2HardwareInterface::stop_preview,
     preview_enabled:            QCamera2HardwareInterface::preview_enabled,
     store_meta_data_in_buffers: QCamera2HardwareInterface::store_meta_data_in_buffers,
+    release_preview_frame:      QCamera2HardwareInterface::release_preview_frame,
 
     start_recording:            QCamera2HardwareInterface::start_recording,
     stop_recording:             QCamera2HardwareInterface::stop_recording,
@@ -415,6 +416,45 @@ int QCamera2HardwareInterface::store_meta_data_in_buffers(
     hw->unlockAPI();
 
     return ret;
+}
+
+
+/*===========================================================================
+ * FUNCTION   : release_preview_frame
+ *
+ * DESCRIPTION: return preview frame back
+ *
+ * PARAMETERS :
+ *   @device  : ptr to camera device struct
+ *   @opaque  : ptr to frame to be returned
+ *
+ * RETURN     : none
+ *==========================================================================*/
+void QCamera2HardwareInterface::release_preview_frame(
+            struct camera_device *device, const void *opaque)
+{
+    int32_t ret = NO_ERROR;
+    ATRACE_CALL();
+    QCamera2HardwareInterface *hw =
+        reinterpret_cast<QCamera2HardwareInterface *>(device->priv);
+    if (!hw) {
+        ALOGE("NULL camera device");
+        return;
+    }
+    if (opaque == NULL) {
+        ALOGE("%s: Error!! Frame info is NULL", __func__);
+        return;
+    }
+    CDBG("%s: E", __func__);
+
+    hw->lockAPI();
+    qcamera_api_result_t apiResult;
+    ret = hw->processAPI(QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME, (void *)opaque);
+    if (ret == NO_ERROR) {
+        hw->waitAPIResult(QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME, &apiResult);
+    }
+    hw->unlockAPI();
+    CDBG("%s: X", __func__);
 }
 
 /*===========================================================================
@@ -2183,6 +2223,30 @@ int QCamera2HardwareInterface::storeMetaDataInBuffers(int enable)
 {
     mStoreMetaDataInFrame = enable;
     return NO_ERROR;
+}
+
+/*===========================================================================
+ * FUNCTION   : releasePreviewFrame
+ *
+ * DESCRIPTION: return preview frame impl
+ *
+ * PARAMETERS :
+ *   @opaque  : ptr to preview frame to be returned
+ *
+ * RETURN     : int32_t type of status
+ *              NO_ERROR  -- success
+ *              none-zero failure code
+ *==========================================================================*/
+int QCamera2HardwareInterface::releasePreviewFrame(const void * opaque)
+{
+    int32_t rc = UNKNOWN_ERROR;
+    QCameraPreviewChannel *pChannel =
+        (QCameraPreviewChannel *)m_channels[QCAMERA_CH_TYPE_PREVIEW];
+    CDBG("%s: opaque data = %p", __func__,opaque);
+    if(pChannel != NULL) {
+        rc = pChannel->releaseFrame(opaque, mStoreMetaDataInFrame > 0);
+    }
+    return rc;
 }
 
 /*===========================================================================
@@ -4766,8 +4830,8 @@ int32_t QCamera2HardwareInterface::addPreviewChannel()
         m_channels[QCAMERA_CH_TYPE_PREVIEW] = NULL;
     }
 
-    pChannel = new QCameraChannel(mCameraHandle->camera_handle,
-                                  mCameraHandle->ops);
+    pChannel = new QCameraPreviewChannel(mCameraHandle->camera_handle,
+                                         mCameraHandle->ops);
     if (NULL == pChannel) {
         ALOGE("%s: no mem for preview channel", __func__);
         return NO_MEMORY;

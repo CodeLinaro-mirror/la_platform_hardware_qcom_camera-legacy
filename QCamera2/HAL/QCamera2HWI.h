@@ -236,6 +236,7 @@ public:
     static void stop_preview(struct camera_device *);
     static int preview_enabled(struct camera_device *);
     static int store_meta_data_in_buffers(struct camera_device *, int enable);
+    static void release_preview_frame(struct camera_device *, const void *opaque);
     static int start_recording(struct camera_device *);
     static void stop_recording(struct camera_device *);
     static int recording_enabled(struct camera_device *);
@@ -308,6 +309,7 @@ private:
     int startRecording();
     int stopRecording();
     int releaseRecordingFrame(const void *opaque);
+    int releasePreviewFrame(const void * opaque);
     int autoFocus();
     int cancelAutoFocus();
     int takePicture();

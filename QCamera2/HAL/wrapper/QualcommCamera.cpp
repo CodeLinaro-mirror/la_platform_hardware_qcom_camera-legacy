@@ -304,6 +304,16 @@ int start_recording(struct camera_device * device)
     return rc;
 }
 
+void release_preview_frame(struct camera_device * device,
+                const void *opaque)
+{
+    CDBG("Q%s: E", __func__);
+    QCamera2HardwareInterface *hardware = util_get_Hal_obj(device);
+    if(hardware != NULL){
+        hardware->release_preview_frame(device, opaque);
+    }
+}
+
 void stop_recording(struct camera_device * device)
 {
     CDBG_HIGH("Q%s: E", __func__);

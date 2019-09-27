@@ -722,6 +722,39 @@ int32_t QCameraPicChannel::flushSuperbuffer(uint32_t frame_idx)
     return rc;
 }
 
+
+/*===========================================================================
+ * FUNCTION   : releaseFrame
+ *
+ * DESCRIPTION: return preview frame from app
+ *
+ * PARAMETERS :
+ *   @opaque     : ptr to preview frame to be returned
+ *   @isMetaData : if frame is a metadata or real frame
+ *
+ * RETURN     : int32_t type of status
+ *              NO_ERROR  -- success
+ *              none-zero failure code
+ *==========================================================================*/
+int32_t QCameraPreviewChannel::releaseFrame(const void * opaque, bool isMetaData)
+{
+    QCameraStream *pPreviewStream = NULL;
+    for (size_t i = 0; i < mStreams.size(); i++) {
+        if (mStreams[i] != NULL && mStreams[i]->isTypeOf(CAM_STREAM_TYPE_PREVIEW)) {
+            pPreviewStream = mStreams[i];
+            break;
+        }
+    }
+
+    if (NULL == pPreviewStream) {
+        ALOGE("%s: No preview stream in the channel", __func__);
+        return BAD_VALUE;
+    }
+
+    int32_t rc = pPreviewStream->bufDone(opaque, isMetaData);
+    return rc;
+}
+
 /*===========================================================================
  * FUNCTION   : QCameraVideoChannel
  *

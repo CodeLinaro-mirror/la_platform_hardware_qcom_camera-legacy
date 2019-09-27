@@ -67,6 +67,9 @@ namespace android {
   int preview_enabled(struct camera_device *);
   int store_meta_data_in_buffers(struct camera_device *, int enable);
 
+  void release_preview_frame(struct camera_device * device,
+                  const void *opaque);
+
   int start_recording(struct camera_device *);
 
   void stop_recording(struct camera_device *);

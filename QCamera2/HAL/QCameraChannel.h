@@ -103,6 +103,18 @@ public:
     int32_t flushSuperbuffer(uint32_t frame_idx);
 };
 
+// preview channel class
+class QCameraPreviewChannel : public QCameraChannel
+{
+public:
+    QCameraPreviewChannel(uint32_t cam_handle,
+                          mm_camera_ops_t *cam_ops) :
+                              QCameraChannel(cam_handle, cam_ops) {};
+    QCameraPreviewChannel() {};
+    virtual ~QCameraPreviewChannel() {};
+    int32_t releaseFrame(const void *opaque, bool isMetaData);
+};
+
 // video channel class
 class QCameraVideoChannel : public QCameraChannel
 {

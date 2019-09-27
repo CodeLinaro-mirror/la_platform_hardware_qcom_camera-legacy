@@ -60,6 +60,7 @@ typedef enum {
     QCAMERA_SM_EVT_START_NODISPLAY_PREVIEW,  // start no display preview (zsl, camera mode, camcorder mode)
     QCAMERA_SM_EVT_STOP_PREVIEW,             // stop preview (zsl, camera mode, camcorder mode)
     QCAMERA_SM_EVT_PREVIEW_ENABLED,          // query if preview is running
+    QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME,    // release preview frame
 
     QCAMERA_SM_EVT_STORE_METADATA_IN_BUFS,   // request to store meta data in video buffers
     QCAMERA_SM_EVT_START_RECORDING,          // start recording
