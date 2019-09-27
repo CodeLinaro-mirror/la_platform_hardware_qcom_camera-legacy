@@ -16,3 +16,4 @@ camera_hal_test_LDFLAGS  += -llog
 camera_hal_test_LDFLAGS  += -lhardware
 camera_hal_test_LDFLAGS  += -lcamera_client
 camera_hal_test_LDFLAGS  += -lbinder
+camera_hal_test_LDFLAGS  += -lgbm

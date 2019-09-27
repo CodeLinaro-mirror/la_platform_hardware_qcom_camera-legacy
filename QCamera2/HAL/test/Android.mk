@@ -37,6 +37,7 @@ LOCAL_C_INCLUDES += \
     frameworks/base/include/surfaceflinger \
     frameworks/base/include/camera \
     frameworks/base/include/media \
+    hardware/qcom/media/libstagefrighthw \
     external/skia/include/core \
     external/skia/include/images \
     hardware/qcom/display/libgralloc \

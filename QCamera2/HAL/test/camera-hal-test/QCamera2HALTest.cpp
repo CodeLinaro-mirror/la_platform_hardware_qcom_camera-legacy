@@ -28,6 +28,7 @@
  */
 #define LOG_TAG "QCamera2HALTest"
 
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <binder/IMemory.h>
 #include <binder/MemoryBase.h>
@@ -38,6 +39,14 @@
 #include <dlfcn.h>
 #include <camera/CameraParameters.h>
 #include "QCamera2HALTest.h"
+#include <gbm_priv.h>
+#include <gbm.h>
+
+#include <libstagefrighthw/QComOMXMetadata.h>
+struct encoder_media_buffer_type {
+       int buffer_type;
+       struct gbm_bo *meta_handle;
+};
 
 static hw_module_t * module;
 struct hw_device_t hw_dev;
@@ -398,6 +407,48 @@ int release()
     return ret;
 }
 
+void dumpFrameToFile(nsecs_t timestamp, int32_t msg_type, void* base, unsigned int index, struct gbm_bo *bo )
+{
+    char name[50];
+    int file_fd, i;
+    int num_planes = 2;
+    int len = bo->width* bo->height;
+    int height = bo->height;
+    void *data = NULL;
+    int stride = 128*( (bo->width + 127)/128);
+    ssize_t written_len = 0;
+    if(base != NULL) {
+        if(msg_type & CAMERA_MSG_VIDEO_FRAME){
+            snprintf(name, sizeof(name), "/data/misc/camera/video_%04d_%llu.yuv" , index,timestamp);
+        } else if(msg_type & CAMERA_MSG_PREVIEW_FRAME) {
+            snprintf(name, sizeof(name), "/data/misc/camera/preview_%04d_%llu.yuv" , index,timestamp);
+        }
+        file_fd = open(name, O_RDWR | O_CREAT, 0777);
+        if (file_fd <= 0) {
+            ALOGE("%s: cannot open file %s \n", __func__, name);
+		return;
+        }
+        for(uint32_t i = 0; i < num_planes; i++){
+            uint32_t index = 0;
+            if(i > 0) {
+                index += len;
+                height = height/2;
+            }
+            for (int j = 0; j < height; j++) {
+                 data = (void *)((uint8_t *)base + index);
+                 written_len += write(file_fd, data, (size_t)bo->width);
+                 index += stride;
+             }
+         }
+
+        ALOGE("saved filename %s, written_len=%d\n", name, written_len);
+        close(file_fd);
+    } else{
+            ALOGE("base address is NULL");
+    }
+    return;
+}
+
 /* Internal Helper Functions*/
 void __notify_cb(int32_t msg_type, int32_t ext1, int32_t ext2, void *user)
 {
@@ -444,6 +495,13 @@ void __data_cb_timestamp(nsecs_t timestamp, int32_t msg_type,
     if (msg_type & CAMERA_MSG_PREVIEW_FRAME) {
         ALOGV("%s:%d: CAMERA_MSG_PREVIEW_FRAME : recording_hint %d", __func__, __LINE__, recording_hint);
         if (recording_hint) {
+	    encoder_media_buffer_type *packet =reinterpret_cast< encoder_media_buffer_type *>(data->data);
+	    struct gbm_bo *bo =packet->meta_handle;
+	    int fd = gbm_bo_get_fd(bo);
+            ALOGV("%s:%d:CAMERA_MSG_PREVIEW_FRAME fd = %d, size=%d,W=%d, H=%d, al_W=%d, al_H=%d, format=%d", __func__,
+		__LINE__, fd, bo->size, bo->width, bo->height, bo->aligned_width, bo->aligned_height, bo->format);
+	    void* base = (uint8_t*)mmap(0, bo->width*bo->aligned_height*3/2, PROT_READ | PROT_WRITE, MAP_SHARED, fd,0);
+	    dumpFrameToFile(timestamp, msg_type, base, index, bo);
             release_preview_frame(data->data);
         }
     }
@@ -457,7 +515,13 @@ void __data_cb_timestamp(nsecs_t timestamp, int32_t msg_type,
     }
 
     if (msg_type & CAMERA_MSG_VIDEO_FRAME) {
-        ALOGV("%s:%d: CAMERA_MSG_VIDEO_FRAME ", __func__, __LINE__);
+        encoder_media_buffer_type *packet =reinterpret_cast< encoder_media_buffer_type *>(data->data);
+        struct gbm_bo *bo =packet->meta_handle;
+        int fd = gbm_bo_get_fd(bo);
+        ALOGE("%s:%d: CAMERA_MSG_VIDEO_FRAME fd = %d, size=%d,W=%d, H=%d, al_W=%d, al_H=%d, format=%d", __func__,
+            __LINE__, fd, bo->size, bo->width, bo->height, bo->aligned_width, bo->aligned_height, bo->format);
+        void* base = (uint8_t*)mmap(0, bo->width*bo->aligned_height*3/2, PROT_READ | PROT_WRITE, MAP_SHARED, fd,0);
+        dumpFrameToFile(timestamp, msg_type, base, index, bo);
         release_recording_frame(data->data);
     }
 }
@@ -624,7 +688,7 @@ int main(int argc, char *argv[])
     camera_paramters.set("low-power-mode", "enable");
     camera_paramters.set("no-display-mode", "1");
     camera_paramters.set("preview-size", "640x480");
-    camera_paramters.set("video-size", "320x240");
+    camera_paramters.set("video-size", "640x480");
     camera_paramters.set("recording-hint", "false");
     camera_paramters.set("store-meta-data-in-buffers", "false");
     if (use_case_single_encoding || use_case_dual_encoding) {
@@ -722,9 +786,6 @@ int main(int argc, char *argv[])
         sleep(5);
 
         printf("start_recording\n");
-        //store_meta_data_in_buffers(1);
-        //printf("store-meta-data-in-buffers [TRUE]\n");
-
         rc = start_recording();
         if (rc) {
             ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
