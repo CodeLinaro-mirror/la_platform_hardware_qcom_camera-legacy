@@ -1,0 +1,643 @@
+/* Copyright (c) 2019, The Linux Foundation. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are
+ * met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above
+ *       copyright notice, this list of conditions and the following
+ *       disclaimer in the documentation and/or other materials provided
+ *       with the distribution.
+ *     * Neither the name of The Linux Foundation nor the names of its
+ *       contributors may be used to endorse or promote products derived
+ *       from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+ * WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+ * ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+ * BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+ * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+ * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
+ */
+#define LOG_TAG "QCamera2HALTest"
+
+#include <sys/stat.h>
+#include <binder/IMemory.h>
+#include <binder/MemoryBase.h>
+#include <binder/MemoryHeapBase.h>
+#include <utils/RefBase.h>
+#include <cutils/properties.h>
+#include <hardware/hardware.h>
+#include <dlfcn.h>
+#include <camera/CameraParameters.h>
+#include "QCamera2HALTest.h"
+
+static hw_module_t * module;
+struct hw_device_t hw_dev;
+struct hw_device_t * hw_device = &hw_dev;
+static void *libptr;
+camera_memory_t * handle;
+
+int (*hal_get_number_of_cameras)();
+int (*hal_camera_device_open)(const struct hw_module_t* module, const char* id,
+    struct hw_device_t** device);
+int (*hal_close_camera_device)(hw_device_t *);
+int (*hal_start_preview)(struct camera_device *);
+int (*hal_stop_preview)(struct camera_device *);
+int (*hal_set_CallBacks)(struct camera_device *,
+    camera_notify_callback notify_cb, camera_data_callback data_cb,
+    camera_data_timestamp_callback data_cb_timestamp,
+    camera_request_memory get_memory, void *user);
+int (*hal_set_preview_window)(struct camera_device *,
+    struct preview_stream_ops *window);
+int (*hal_enable_msg_type)(struct camera_device *, int32_t msg_type);
+int (*hal_disable_msg_type)(struct camera_device *, int32_t msg_type);
+int (*hal_msg_type_enabled)(struct camera_device *, int32_t msg_type);
+int (*hal_preview_enabled)(struct camera_device *);
+int (*hal_store_meta_data_in_buffers)(struct camera_device *, int enable);
+int (*hal_start_recording)(struct camera_device *);
+int (*hal_stop_recording)(struct camera_device *);
+int (*hal_recording_enabled)(struct camera_device *);
+int (*hal_release_recording_frame)(struct camera_device *, const void *opaque);
+int (*hal_auto_focus)(struct camera_device *);
+int (*hal_cancel_auto_focus)(struct camera_device *);
+int (*hal_take_picture)(struct camera_device *);
+int (*hal_cancel_picture)(struct camera_device *);
+int (*hal_set_parameters)(struct camera_device *, const char *parms);
+char* (*hal_get_parameters)(struct camera_device *);
+int (*hal_put_parameters)(struct camera_device *, char *);
+int (*hal_send_command)(struct camera_device *, int32_t cmd, int32_t arg1,
+    int32_t arg2);
+int (*hal_release)(struct camera_device *);
+
+void __notify_cb(int32_t msg_type, int32_t ext1, int32_t ext2, void *user);
+void __data_cb(int32_t msg_type, const camera_memory_t *data,
+    unsigned int index, camera_frame_metadata_t *metadata, void *user);
+void __data_cb_timestamp(nsecs_t timestamp, int32_t msg_type,
+    const camera_memory_t *data, unsigned index, void *user);
+camera_memory_t* __get_memory(int fd, size_t buf_size, uint32_t num_bufs,
+    void *user __attribute__((unused)));
+
+void * mapfd(int fd, size_t size);
+
+int HAL_init()
+{
+    char * lib_name = "/usr/lib/hw/libcamera.so";
+    libptr = dlopen(lib_name, RTLD_NOW);
+    if (!libptr) {
+        ALOGE("%s: Error loading library: %s\n", __func__, lib_name);
+        return -1;
+    }
+    *(void **)&(hal_get_number_of_cameras) = dlsym(libptr,
+        "get_number_of_cameras");
+    *(void **)&(hal_camera_device_open) = dlsym(libptr, "camera_device_open");
+    *(void **)&(hal_close_camera_device) = dlsym(libptr, "close_camera_device");
+    *(void **)&(hal_start_preview) = dlsym(libptr, "start_preview");
+    *(void **)&(hal_stop_preview) = dlsym(libptr, "stop_preview");
+    *(void **)&(hal_set_CallBacks) = dlsym(libptr, "set_CallBacks");
+    *(void **)&(hal_set_preview_window) = dlsym(libptr, "set_preview_window");
+    *(void **)&(hal_enable_msg_type) = dlsym(libptr, "enable_msg_type");
+    *(void **)&(hal_disable_msg_type) = dlsym(libptr, "disable_msg_type");
+    *(void **)&(hal_msg_type_enabled) = dlsym(libptr, "msg_type_enabled");
+    *(void **)&(hal_preview_enabled) = dlsym(libptr, "preview_enabled");
+    *(void **)&(hal_store_meta_data_in_buffers) = dlsym(libptr,
+        "store_meta_data_in_buffers");
+    *(void **)&(hal_start_recording) = dlsym(libptr, "start_recording");
+    *(void **)&(hal_stop_recording) = dlsym(libptr, "stop_recording");
+    *(void **)&(hal_recording_enabled) = dlsym(libptr, "recording_enabled");
+    *(void **)&(hal_release_recording_frame) = dlsym(libptr,
+        "release_recording_frame");
+    *(void **)&(hal_auto_focus) = dlsym(libptr, "auto_focus");
+    *(void **)&(hal_cancel_auto_focus) = dlsym(libptr, "cancel_auto_focus");
+    *(void **)&(hal_take_picture) = dlsym(libptr, "take_picture");
+    *(void **)&(hal_cancel_picture) = dlsym(libptr, "cancel_picture");
+    *(void **)&(hal_set_parameters) = dlsym(libptr, "set_parameters");
+    *(void **)&(hal_get_parameters) = dlsym(libptr, "get_parameters");
+    *(void **)&(hal_put_parameters) = dlsym(libptr, "put_parameters");
+    *(void **)&(hal_send_command) = dlsym(libptr, "send_command");
+    *(void **)&(hal_release) = dlsym(libptr, "release");
+
+    if (!hal_get_number_of_cameras || !hal_camera_device_open
+        || !hal_close_camera_device || !hal_start_preview || !hal_stop_preview
+        || !hal_set_CallBacks || !hal_set_preview_window || !hal_enable_msg_type
+        || !hal_disable_msg_type || !hal_msg_type_enabled
+        || !hal_preview_enabled || !hal_store_meta_data_in_buffers
+        || !hal_start_recording || !hal_stop_recording || !hal_recording_enabled
+        || !hal_release_recording_frame || !hal_auto_focus
+        || !hal_cancel_auto_focus || !hal_take_picture || !hal_cancel_picture
+        || !hal_set_parameters || !hal_get_parameters || !hal_put_parameters
+        || !hal_send_command || !hal_release) {
+
+        ALOGE("%s: Error loading symbols\n", __func__);
+        return -1;
+    }
+
+    return 0;
+}
+
+int HAL_deinit()
+{
+    ALOGV("%s \n", __func__);
+    if (libptr) {
+        dlclose(libptr);
+    }
+    return 0;
+}
+
+int camera_device_open(int id)
+{
+    ALOGV("In %s \n", __func__);
+
+    int rc = hw_get_module(CAMERA_HARDWARE_MODULE_ID, (const hw_module_t **)&module);
+    if (rc < 0 || module == NULL) {
+        ALOGE("Could not load camera HAL module rc %d module %p", rc, module);
+        return -1;
+    }
+
+    char Id = '0' + id;
+    ALOGV("%s:%d: camera id %c", __func__, __LINE__, Id);
+
+    //rc = hal_camera_device_open(module, Id, &hw_device);
+    rc = module->methods->open(module, &Id, &hw_device);
+    if (rc < 0 || hw_device == NULL) {
+        ALOGE("Could not open camera rc %d hw_device %p", rc, hw_device);
+        return -1;
+    }
+
+    return 0;
+}
+
+int close_camera_device()
+{
+    ALOGV("In %sn", __func__);
+    int ret = hw_device->close(hw_device);
+    ALOGV("X %s ret = %d\n", __func__, ret);
+    return 0;
+}
+
+int start_preview()
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_start_preview((struct camera_device *)hw_device);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return 0;
+}
+
+int stop_preview()
+{
+    ALOGV("E %s \n", __func__);
+    hal_stop_preview((camera_device *)hw_device);
+    ALOGV("X %s \n", __func__);
+    return 0;
+}
+
+int set_callbacks(int cam_id)
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_set_CallBacks((struct camera_device *)hw_device, __notify_cb,
+        __data_cb, __data_cb_timestamp, __get_memory, (void *)cam_id);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int set_preview_window()
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_set_preview_window((struct camera_device *)hw_device,
+        /*struct preview_stream_ops *window*/NULL);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int enable_msg_type(int msg_type)
+{
+    ALOGV("E %s msg_type %d\n", __func__, msg_type);
+    int ret = hal_enable_msg_type((struct camera_device *)hw_device, msg_type);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int disable_msg_type(int msg_type)
+{
+    ALOGV("E %s msg_type %d\n", __func__, msg_type);
+    int ret = hal_disable_msg_type((struct camera_device *)hw_device, msg_type);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int msg_type_enabled(int msg_type)
+{
+    ALOGV("E %s msg_type %d\n", __func__, msg_type);
+    int ret = hal_msg_type_enabled((struct camera_device *)hw_device, msg_type);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int preview_enabled()
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_preview_enabled((struct camera_device *)hw_device);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int store_meta_data_in_buffers(int enable)
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_store_meta_data_in_buffers((struct camera_device *)hw_device,
+        enable);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int start_recording()
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_start_recording((struct camera_device *)hw_device);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int stop_recording()
+{
+    ALOGV("E %s \n", __func__);
+    hal_stop_recording((struct camera_device *)hw_device);
+    ALOGV("X %s \n", __func__);
+    return 0;
+}
+
+int recording_enabled()
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_recording_enabled((struct camera_device *)hw_device);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int release_recording_frame(const void *opaque)
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_release_recording_frame((struct camera_device *)hw_device,
+        opaque);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int auto_focus()
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_auto_focus((struct camera_device *)hw_device);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int cancel_auto_focus()
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_cancel_auto_focus((struct camera_device *)hw_device);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int take_picture()
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_take_picture((struct camera_device *)hw_device);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int cancel_picture()
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_cancel_picture((struct camera_device *)hw_device);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int set_parameters(const char *parms)
+{
+    ALOGV("E %s \n", __func__);
+    int ret = -1;
+
+    if (parms) {
+        ALOGV("%s \n", (parms + 0));
+        ALOGV("%s \n", (parms + 1096));
+        ALOGV("%s \n", (parms + 2192));
+        ALOGV("%s \n", (parms + 3288));
+        ALOGV("%s \n", (parms + 4384));
+        ALOGV("%s \n", (parms + 5480));
+        ALOGV("%s \n", (parms + 6576));
+
+        ret = hal_set_parameters((struct camera_device *)hw_device, parms);
+    }
+
+    ALOGV("X %s ret = %d \n", __func__, ret);
+    return ret;
+}
+
+char* get_parameters()
+{
+    char *parms = hal_get_parameters((struct camera_device *)hw_device);
+
+    if (parms) {
+        ALOGV("%s \n", (parms + 0));
+        ALOGV("%s \n", (parms + 1096));
+        ALOGV("%s \n", (parms + 2192));
+        ALOGV("%s \n", (parms + 3288));
+        ALOGV("%s \n", (parms + 4384));
+        ALOGV("%s \n", (parms + 5480));
+        ALOGV("%s \n", (parms + 6576));
+    }
+
+    return parms;
+}
+
+int put_parameters(char *parms)
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_put_parameters((struct camera_device *)hw_device, parms);
+    ALOGV("X %s ret = %d \n", __func__, ret);
+    return ret;
+}
+
+int send_command(int cmd, int arg1, int arg2)
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_send_command((struct camera_device *)hw_device, cmd, arg1, arg2);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int release()
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_release((struct camera_device *)hw_device);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+/* Internal Helper Functions*/
+void __notify_cb(int32_t msg_type, int32_t ext1, int32_t ext2, void *user)
+{
+    ALOGV("%s\n", __FUNCTION__);
+    ALOGV("msg_type %d, ext1 %d ext2 %d \n", msg_type, ext1, ext2);
+}
+
+void __data_cb(int32_t msg_type, const camera_memory_t *data,
+    unsigned int index, camera_frame_metadata_t *metadata, void *user)
+{
+    ALOGV("%s\n", __FUNCTION__);
+    ALOGV("msg_type 0x%x, data %p, metadata %p index %d \n", msg_type,
+        (unsigned int *)data, (unsigned int *)metadata, index);
+
+    if (msg_type & CAMERA_MSG_PREVIEW_FRAME) {
+        ALOGV("%s:%d: CAMERA_MSG_PREVIEW_FRAME", __func__, __LINE__);
+    }
+
+    if (msg_type & CAMERA_MSG_RAW_IMAGE) {
+        ALOGV("%s:%d: CAMERA_MSG_RAW_IMAGE", __func__, __LINE__);
+    }
+
+    if (msg_type & CAMERA_MSG_POSTVIEW_FRAME) {
+        ALOGV("%s:%d: CAMERA_MSG_POSTVIEW_FRAME", __func__, __LINE__);
+    }
+
+    if (msg_type & CAMERA_MSG_VIDEO_FRAME) {
+        ALOGV("%s:%d: CAMERA_MSG_VIDEO_FRAME", __func__, __LINE__);
+        release_recording_frame(data->data);
+    }
+}
+
+void __data_cb_timestamp(nsecs_t timestamp, int32_t msg_type,
+    const camera_memory_t *data, unsigned int index, void *user)
+{
+    ALOGV("%s\n", __FUNCTION__);
+    ALOGV("timestamp %ld msg_type 0x%x, data %p, index %d \n", (long)timestamp,
+        msg_type, (unsigned int *)data, index);
+
+    if (msg_type & CAMERA_MSG_PREVIEW_FRAME) {
+        ALOGV("%s:%d: CAMERA_MSG_PREVIEW_FRAME", __func__, __LINE__);
+    }
+
+    if (msg_type & CAMERA_MSG_RAW_IMAGE) {
+        ALOGV("%s:%d: CAMERA_MSG_RAW_IMAGE", __func__, __LINE__);
+    }
+
+    if (msg_type & CAMERA_MSG_POSTVIEW_FRAME) {
+        ALOGV("%s:%d: CAMERA_MSG_POSTVIEW_FRAME", __func__, __LINE__);
+    }
+
+    if (msg_type & CAMERA_MSG_VIDEO_FRAME) {
+        ALOGV("%s:%d: CAMERA_MSG_VIDEO_FRAME", __func__, __LINE__);
+        release_recording_frame(data->data);
+    }
+}
+
+static void __put_memory(camera_memory_t *data)
+{
+    ALOGV("E %s data :%p \n", __FUNCTION__, (unsigned int *)data);
+    if (!data)
+        return;
+    //free(data->data);
+    free(data);
+    data = NULL;
+    ALOGV("X %s\n", __FUNCTION__);
+}
+
+static void __put_memory_heap(camera_memory_t *data)
+{
+
+    ALOGV("E %s data :%p \n", __FUNCTION__, (unsigned int *)data);
+    if (!data)
+        return;
+    free(data->data);
+    free(data);
+    data = NULL;
+    ALOGV("X %s\n", __FUNCTION__);
+}
+
+camera_memory_t* __get_memory(int fd, size_t buf_size, uint32_t num_bufs,
+    void *user __attribute__((unused)))
+{
+    ALOGV("%s fd:%d buffsize: %d num_bufs %d\n", __FUNCTION__, fd,
+        (int)buf_size, num_bufs);
+
+    handle = (camera_memory_t *)malloc(sizeof(camera_memory_t));
+
+    if (fd == -1) {
+        ALOGV("buffer size: %d\n", (int)(buf_size * num_bufs));
+        handle->data = (void *)malloc(buf_size * num_bufs);
+        handle->release = __put_memory_heap;
+    } else {
+        const size_t pagesize = getpagesize();
+        ALOGV("pagesize: %d\n", (int)pagesize);
+        buf_size = ((buf_size + pagesize - 1) & ~(pagesize - 1));
+        ALOGV("new buf_size: %d caling mapfd\n", buf_size);
+        handle->data = mapfd(dup(fd), buf_size);
+        ALOGV("after mapfd: %p\n", (int *)handle->data);
+        handle->release = __put_memory;
+    }
+
+    handle->size = buf_size * num_bufs;
+    handle->handle = NULL;
+    ALOGV("%s handle :%p \n", __FUNCTION__, (unsigned int *)handle);
+
+    return handle;
+}
+
+void * mapfd(int fd, size_t size)
+{
+    ALOGV("E %s fd %d size %d\n", __FUNCTION__, fd, (int)size);
+    int offset = 0;
+    void* base = NULL;
+    if (size == 0) {
+        // try to figure out the size automatically
+#ifdef HAVE_ANDROID_OS
+        // first try the PMEM ioctl
+        ALOGV("first try the PMEM ioctl\n");
+        pmem_region reg;
+        int err = ioctl(fd, PMEM_GET_TOTAL_SIZE, &reg);
+        if (err == 0)
+        size = reg.len;
+#endif
+        if (size == 0) { // try fstat
+            struct stat sb;
+            if (fstat(fd, &sb) == 0)
+                size = sb.st_size;
+        }
+        // if it didn't work, let mmap() fail.
+    }
+    ALOGV("calling mmap\n");
+    base = (uint8_t*)mmap(0, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd,
+        offset);
+    if (base == MAP_FAILED) {
+        ALOGV("mmap(fd=%d, size=%u) failed", fd, uint32_t(size));
+        close(fd);
+        return NULL;
+    }
+    ALOGV("mmap success base %p\n", (int *)base);
+    return base;
+}
+
+int main(int argc, char *argv[])
+{
+    int rc = 0;
+    int camera_id = 0;
+
+    char value[PROPERTY_VALUE_MAX];
+    property_get("persist.camera.id", value, "0");
+    camera_id = atoi(value);
+
+    rc = HAL_init();
+    if (rc) {
+        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+        return -1;
+    }
+
+    int num_cam = hal_get_number_of_cameras();
+    ALOGV("%s:%d: Number of cameras: %d", __func__, __LINE__, num_cam);
+
+    if (num_cam <= camera_id) {
+        ALOGE("%s:%d: failed: num_cam: %d camera_id %d", __func__, __LINE__,
+            num_cam, camera_id);
+        return -1;
+    }
+
+
+    rc = camera_device_open(camera_id);
+    if (rc) {
+        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+        return -1;
+    }
+
+    set_callbacks(camera_id);
+
+    android::CameraParameters camera_paramters;
+    camera_paramters.unflatten(android::String8(get_parameters()));
+    ALOGV("%s:%d: Supported preview sizes: %s ", __func__, __LINE__, camera_paramters.get("preview-size-values"));
+    ALOGV("%s:%d: Supported video   sizes: %s ", __func__, __LINE__, camera_paramters.get("video-size-values"));
+    camera_paramters.set("low-power-mode", "enable");
+    camera_paramters.set("no-display-mode", "1");
+    camera_paramters.set("preview-size", "640x480");
+    camera_paramters.set("video-size", "320x240");
+    set_parameters(camera_paramters.flatten().string());
+
+    uint32_t msg_type =
+        CAMERA_MSG_ERROR            | // notifyCallback
+        CAMERA_MSG_SHUTTER          | // notifyCallback
+        //CAMERA_MSG_FOCUS            | // notifyCallback
+        //CAMERA_MSG_ZOOM             | // notifyCallback
+        CAMERA_MSG_PREVIEW_FRAME    | // dataCallback
+        CAMERA_MSG_VIDEO_FRAME      | // data_timestamp_callback
+        //CAMERA_MSG_POSTVIEW_FRAME   | // dataCallback
+        //CAMERA_MSG_RAW_IMAGE        | // dataCallback
+        //CAMERA_MSG_COMPRESSED_IMAGE | // dataCallback
+        //CAMERA_MSG_RAW_IMAGE_NOTIFY | // dataCallback
+        CAMERA_MSG_PREVIEW_METADATA | // dataCallback
+        //CAMERA_MSG_FOCUS_MOVE       | // notifyCallback
+        //CAMERA_MSG_STATS_DATA       |
+        //CAMERA_MSG_META_DATA        |
+        CAMERA_MSG_ERROR;
+
+    enable_msg_type(msg_type);
+
+    rc = start_preview();
+    if (rc) {
+        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+        return -1;
+    }
+
+    sleep(5);
+
+    rc = start_recording();
+    if (rc) {
+        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+        return -1;
+    }
+
+    sleep(5);
+
+    rc = stop_recording();
+    if (rc) {
+        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+        return -1;
+    }
+
+    sleep(5);
+
+    rc = start_recording();
+    if (rc) {
+        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+        return -1;
+    }
+
+    sleep(5);
+
+    rc = stop_preview();
+    if (rc) {
+        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+        return -1;
+    }
+
+    rc = close_camera_device();
+    if (rc) {
+        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+        return -1;
+    }
+
+    rc = HAL_deinit();
+    if (rc) {
+        ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+        return -1;
+    }
+
+    return 0;
+}

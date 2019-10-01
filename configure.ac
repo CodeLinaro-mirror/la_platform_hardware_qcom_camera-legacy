@@ -108,4 +108,5 @@ AC_OUTPUT([ \
   QCamera2/stack/mm-jpeg-interface/Makefile \
   QCamera2/stack/mm-jpeg-interface/test/Makefile \
   QCamera2/HAL/Makefile \
+  QCamera2/HAL/test/camera-hal-test/Makefile \
 ])
