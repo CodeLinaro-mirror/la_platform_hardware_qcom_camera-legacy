@@ -615,6 +615,7 @@ void * mapfd(int fd, size_t size)
 int main(int argc, char *argv[])
 {
     int rc = 0;
+    int mode = 0;
     int camera_id = 0;
 
     bool use_case_single_preview = false;
@@ -622,37 +623,30 @@ int main(int argc, char *argv[])
     bool use_case_preview_and_encoding = false;
     bool use_case_dual_encoding = false;
 
-    if (argc == 1 || argc > 2) {
-        printf("Invalid Input\n");
-        return 0;
-    } else if (!strncmp(argv [1], "--h", 3) ||
-        !strncmp(argv [1], "--H",6)  ||
-        !strncmp(argv [1], "--help",6) ||
-        !strncmp(argv [1], "--Help",6)) {
-        printf("single stream preview            :1\n");
-        printf("single stream encoding           :2\n");
-        printf("Two streams preview and encoding :3\n");
-        printf("Two stream encoding              :4\n");
-        return 0;
-    } else if (atoi(argv[1]) < 0 || atoi(argv[1]) > 4) {
-        printf("Invalid Input\n");
-        return 0;
-    }
+    printf("Usecase Menu:\n");
+    printf("  1:Single stream preview\n");
+    printf("  2:Single stream encoding\n");
+    printf("  3:Two streams preview and encoding\n");
+    printf("  4:Two stream encoding\n");
+    printf("Select Usecase:");
+    scanf("%d",&mode);
 
-    if (atoi(argv[1]) == 1) {
+    if (mode == 1) {
         use_case_single_preview = true;
         printf("use_case_single_preview selected\n");
-    } else if (atoi(argv[1]) == 2) {
+    } else if (mode == 2) {
         use_case_single_encoding = true;
         printf("use_case_single_encoding selected\n");
-    } else if (atoi(argv[1]) == 3) {
+    } else if (mode == 3) {
         use_case_preview_and_encoding = true;
         printf("use_case_preview_and_encoding selected\n");
-    } else if (atoi(argv[1]) == 4) {
+    } else if (mode == 4) {
         use_case_dual_encoding = true;
         printf("use_case_dual_encoding selected\n");
+    } else {
+        printf("ERROR: Invalid Entry!!!!\n");
+        return -1;
     }
-
     char value[PROPERTY_VALUE_MAX];
     property_get("persist.camera.id", value, "0");
     camera_id = atoi(value);
