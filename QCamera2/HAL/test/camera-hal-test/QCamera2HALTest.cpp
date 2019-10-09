@@ -487,21 +487,26 @@ void __data_cb(int32_t msg_type, const camera_memory_t *data,
 void __data_cb_timestamp(nsecs_t timestamp, int32_t msg_type,
     const camera_memory_t *data, unsigned int index, void *user)
 {
-    ALOGV("%s\n", __FUNCTION__);
-    ALOGV("timestamp %ld msg_type 0x%x, data %p, index %d \n", (long)timestamp,
+    char value[PROPERTY_VALUE_MAX];
+    int dump_enable = 0;
+    ALOGV("%s:timestamp %ld msg_type 0x%x, data %p, index %d \n", __func__, (long)timestamp,
         msg_type, (unsigned int *)data, index);
 
+    property_get("persist.camera.dump.enable", value, "0");
+    dump_enable = atoi(value);
 
     if (msg_type & CAMERA_MSG_PREVIEW_FRAME) {
         ALOGV("%s:%d: CAMERA_MSG_PREVIEW_FRAME : recording_hint %d", __func__, __LINE__, recording_hint);
         if (recording_hint) {
-	    encoder_media_buffer_type *packet =reinterpret_cast< encoder_media_buffer_type *>(data->data);
-	    struct gbm_bo *bo =packet->meta_handle;
-	    int fd = gbm_bo_get_fd(bo);
-            ALOGV("%s:%d:CAMERA_MSG_PREVIEW_FRAME fd = %d, size=%d,W=%d, H=%d, al_W=%d, al_H=%d, format=%d", __func__,
-		__LINE__, fd, bo->size, bo->width, bo->height, bo->aligned_width, bo->aligned_height, bo->format);
-	    void* base = (uint8_t*)mmap(0, bo->width*bo->aligned_height*3/2, PROT_READ | PROT_WRITE, MAP_SHARED, fd,0);
-	    dumpFrameToFile(timestamp, msg_type, base, index, bo);
+            if (dump_enable) {
+                encoder_media_buffer_type *packet =reinterpret_cast< encoder_media_buffer_type *>(data->data);
+	        struct gbm_bo *bo =packet->meta_handle;
+                int fd = gbm_bo_get_fd(bo);
+                ALOGV("%s:%d:CAMERA_MSG_PREVIEW_FRAME fd = %d, size=%d,W=%d, H=%d, al_W=%d, al_H=%d, format=%d", __func__,
+                    __LINE__, fd, bo->size, bo->width, bo->height, bo->aligned_width, bo->aligned_height, bo->format);
+                void* base = (uint8_t*)mmap(0, bo->width*bo->aligned_height*3/2, PROT_READ | PROT_WRITE, MAP_SHARED, fd,0);
+                dumpFrameToFile(timestamp, msg_type, base, index, bo);
+            }
             release_preview_frame(data->data);
         }
     }
@@ -515,13 +520,15 @@ void __data_cb_timestamp(nsecs_t timestamp, int32_t msg_type,
     }
 
     if (msg_type & CAMERA_MSG_VIDEO_FRAME) {
-        encoder_media_buffer_type *packet =reinterpret_cast< encoder_media_buffer_type *>(data->data);
-        struct gbm_bo *bo =packet->meta_handle;
-        int fd = gbm_bo_get_fd(bo);
-        ALOGE("%s:%d: CAMERA_MSG_VIDEO_FRAME fd = %d, size=%d,W=%d, H=%d, al_W=%d, al_H=%d, format=%d", __func__,
-            __LINE__, fd, bo->size, bo->width, bo->height, bo->aligned_width, bo->aligned_height, bo->format);
-        void* base = (uint8_t*)mmap(0, bo->width*bo->aligned_height*3/2, PROT_READ | PROT_WRITE, MAP_SHARED, fd,0);
-        dumpFrameToFile(timestamp, msg_type, base, index, bo);
+        if (dump_enable) {
+            encoder_media_buffer_type *packet =reinterpret_cast< encoder_media_buffer_type *>(data->data);
+            struct gbm_bo *bo =packet->meta_handle;
+            int fd = gbm_bo_get_fd(bo);
+            ALOGV("%s:%d: CAMERA_MSG_VIDEO_FRAME fd = %d, size=%d,W=%d, H=%d, al_W=%d, al_H=%d, format=%d", __func__,
+                __LINE__, fd, bo->size, bo->width, bo->height, bo->aligned_width, bo->aligned_height, bo->format);
+            void* base = (uint8_t*)mmap(0, bo->width*bo->aligned_height*3/2, PROT_READ | PROT_WRITE, MAP_SHARED, fd,0);
+            dumpFrameToFile(timestamp, msg_type, base, index, bo);
+        }
         release_recording_frame(data->data);
     }
 }
@@ -644,7 +651,7 @@ int main(int argc, char *argv[])
         use_case_dual_encoding = true;
         printf("use_case_dual_encoding selected\n");
     } else {
-        printf("ERROR: Invalid Entry!!!!\n");
+        printf("ERROR: Invalid Entry!!!\n");
         return -1;
     }
     char value[PROPERTY_VALUE_MAX];
