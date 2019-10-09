@@ -247,7 +247,6 @@ public:
       bool recordingHint, bool StoreMetaInFrame);
     struct gbm_bo* AllocateGbmBufferObj(int width, int height,int format);
     struct gbm_bo *AllocateGbmBuffer(QCameraMemInfo *mMemInfo, int mWidth, int mHeight,int mFormat, int mStride);
-    void AllocateNativeHandle( struct gbm_bo *bo);
     void FreeGbmBufferObj(struct gbm_bo *m_pGbmBuffObject);
     int getMetabufferCount();
 

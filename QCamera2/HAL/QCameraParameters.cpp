@@ -3939,7 +3939,7 @@ int32_t QCameraParameters::setRecordingHint(const QCameraParameters& params)
             if(value != NAME_NOT_FOUND){
                 updateParamEntry(KEY_RECORDING_HINT, str);
                 m_initialRecordingHint = value;
-                ALOGE("Setting m_initialRecordingHint to : %d",value);
+                CDBG_HIGH("Setting m_initialRecordingHint to : %d",value);
                 setRecordingHintValue(value);
                 return NO_ERROR;
             } else {

@@ -945,14 +945,14 @@ QCameraGenericBufferMemory::QCameraGenericBufferMemory(camera_request_memory get
  *==========================================================================*/
 QCameraGenericBufferMemory::~QCameraGenericBufferMemory()
 {
-    ALOGE(" %s E :",__func__);
+    CDBG(" %s E :",__func__);
     if (NULL != gbmDeviceObj) {
         gbm_device_destroy(gbmDeviceObj);
     }
     if(gbmDeviceFD >= 0) {
         close(gbmDeviceFD);
     }
-    ALOGE("%s X :", __func__);
+    CDBG("%s X :", __func__);
 }
 
 /*===========================================================================
@@ -974,15 +974,15 @@ int QCameraGenericBufferMemory::openGBMDevice()
             gbmDeviceFD = open(DRM_DEVICE_NAME, O_RDWR | O_CLOEXEC);
             if (gbmDeviceFD < 0) {
                 gbmDeviceFD = -1;
-                ALOGE("%s unsupported device gbmDeviceFD %d!!", __func__, gbmDeviceFD);
+                CDBG_HIGH("%s unsupported device gbmDeviceFD %d!!", __func__, gbmDeviceFD);
             } else {
-                ALOGE("%s openGBMDevice DRM_DEVICE_NAME success  gbmDeviceFD = %d!!", __func__, gbmDeviceFD);
+                CDBG_HIGH("%s openGBMDevice DRM_DEVICE_NAME success  gbmDeviceFD = %d!!", __func__, gbmDeviceFD);
             }
         } else {
-            ALOGE("%s openGBMDevice FB_DEVICE_NAME2 success  gbmDeviceFD = %d!!", __func__, gbmDeviceFD);
+            CDBG_HIGH("%s openGBMDevice FB_DEVICE_NAME2 success  gbmDeviceFD = %d!!", __func__, gbmDeviceFD);
         }
     } else {
-        ALOGE("%s openGBMDevice FB_DEVICE_NAME1 success  gbmDeviceFD = %d!!", __func__, gbmDeviceFD);
+        CDBG_HIGH("%s openGBMDevice FB_DEVICE_NAME1 success  gbmDeviceFD = %d!!", __func__, gbmDeviceFD);
     }
     return gbmDeviceFD;
 }
@@ -1009,16 +1009,16 @@ int QCameraGenericBufferMemory::GetGbmFormat(
     case CAM_FORMAT_YUV_420_NV12:
     case CAM_FORMAT_BAYER_QCOM_RAW_10BPP_GRBG:
       format = GBM_FORMAT_YCbCr_420_888;
-      ALOGE("GBM_FORMAT_YCbCr_420_888");
+      CDBG("GBM_FORMAT_YCbCr_420_888");
       break;
 
     case CAM_FORMAT_YUV_420_NV21:
       format = GBM_FORMAT_YCbCr_420_SP;
-      ALOGE("GBM_FORMAT_YCbCr_420_SP");
+      CDBG("GBM_FORMAT_YCbCr_420_SP");
       break;
 
     default:
-      ALOGE("%s: Format:%d not supported\n", __func__, user_format);
+      CDBG_HIGH("%s: Format:%d not supported\n", __func__, user_format);
       break;
   }
 
@@ -1053,7 +1053,7 @@ void QCameraGenericBufferMemory::setStreaminfo( int width, int height,
     mRecordingHint = recordingHint;
     mStoreMetaInFrame = storeMetaDataInFrame;
     setMaxFPS(maxFPS);
-    ALOGE("%s: width %d height %d mStride %d mScanline %d mFormat %d recordingHint %d storeMetaDataInFrame %d",
+    CDBG_HIGH("%s: width %d height %d mStride %d mScanline %d mFormat %d recordingHint %d storeMetaDataInFrame %d",
         __func__, mWidth, mHeight, mStride, mScanline, mFormat, mRecordingHint, mStoreMetaInFrame);
 }
 
@@ -1079,7 +1079,7 @@ void QCameraGenericBufferMemory::setMaxFPS(int maxFPS)
 
     /* the new fps will be updated in metadata of the next frame enqueued to display*/
     mMaxFPS = maxFPS;
-    ALOGE("%s:  max fps %d ", __func__, mMaxFPS);
+    CDBG("%s:  max fps %d ", __func__, mMaxFPS);
 }
 
 /*===========================================================================
@@ -1115,20 +1115,20 @@ int QCameraGenericBufferMemory::allocateMore(uint8_t /*count*/, size_t /*size*/)
  *==========================================================================*/
 int QCameraGenericBufferMemory::allocate(uint8_t count, size_t size)
 {
-    ALOGE("%s : X",__func__);
+    CDBG("%s : X",__func__);
 
     if (0 > count) {
-        ALOGE("%s: Negative count %d", __func__, count);
+        CDBG_HIGH("%s: Negative count %d", __func__, count);
         return BAD_INDEX;
     }
 
     int new_bufCnt = mBufferCount + count;
 
-    ALOGE("%s: mBufferCount  %d new_bufCnt %d count %d", __func__, mBufferCount, new_bufCnt, count);
+    CDBG("%s: mBufferCount  %d new_bufCnt %d count %d", __func__, mBufferCount, new_bufCnt, count);
     traceLogAllocStart(size, count, "Memsize");
 
     if (new_bufCnt > MM_CAMERA_MAX_NUM_FRAMES) {
-        ALOGE("%s: Buffer count %d out of bound. Max is %d",
+        CDBG_HIGH("%s: Buffer count %d out of bound. Max is %d",
               __func__, new_bufCnt, MM_CAMERA_MAX_NUM_FRAMES);
         return BAD_INDEX;
     }
@@ -1146,12 +1146,12 @@ int QCameraGenericBufferMemory::allocate(uint8_t count, size_t size)
     mBufferCount = count;
 
     if(mStoreMetaInFrame) {
-        ALOGE("%s allocation of Meta buffer.", __func__);
+        CDBG("%s allocation of Meta buffer.", __func__);
         native_handle_t *nh =  NULL;
         for (int i = 0; i < count; i ++) {
             mMetadata[i] = mGetMemory(-1, sizeof(media_metadata_buffer), 1, mCallbackCookie);
             if (!mMetadata[i]) {
-                ALOGE("allocation of video metadata failed.");
+                CDBG_HIGH("allocation of video metadata failed.");
                 for (int j = 0; j <= i-1; j ++)
                     mMetadata[j]->release(mMetadata[j]);
                 deallocate();
@@ -1159,14 +1159,11 @@ int QCameraGenericBufferMemory::allocate(uint8_t count, size_t size)
             }
             media_metadata_buffer * packet = (media_metadata_buffer *)mMetadata[i]->data;
 
-            //ALOGE("%s [%d] mMetadata %p packet. %p mGbmBuffObject %p",__func__, i, mMetadata[i], packet,mGbmBuffObject[i] );
-
-
 #ifdef USE_MEDIA_EXTENSIONS
             if (!mNativeHandle[i]) {
                 mNativeHandle[i] = (native_handle_t *)&mMemInfo[i].fd;
                 if (mNativeHandle[i] == NULL) {
-                    ALOGE("Error in creating video native handle");
+                    CDBG_HIGH("Error in creating video native handle");
                     for (int j = (i - 1); j >= 0; j--) {
                         mMetadata[i]->release(mMetadata[i]);
                         if (NULL != mNativeHandle[j]) {
@@ -1186,14 +1183,14 @@ int QCameraGenericBufferMemory::allocate(uint8_t count, size_t size)
 #else
             if (!mNativeHandle[i]) {
                 mNativeHandle[i] = (native_handle_t *)mGbmBuffObject[i];
-                ALOGE("%s %d gbm fd-> %d  mGbmBuffObject-> %p  mNativeHandle-> %p",
+                CDBG("%s %d gbm fd-> %d  mGbmBuffObject-> %p  mNativeHandle-> %p",
                     __func__, i,
                     gbm_bo_get_fd(mGbmBuffObject[i]),
                     mGbmBuffObject[i],
                     mNativeHandle[i]);
 
                 if (mNativeHandle[i] == NULL) {
-                    ALOGE("Error in creating video native handle");
+                    CDBG_HIGH("Error in creating video native handle");
                     for (int j = (i - 1); j >= 0; j--) {
                         mMetadata[i]->release(mMetadata[i]);
                         if (NULL != mNativeHandle[j]) {
@@ -1205,48 +1202,18 @@ int QCameraGenericBufferMemory::allocate(uint8_t count, size_t size)
                 }
             }
             packet->meta_handle = mNativeHandle[i];
-            //ALOGE("%s [%d] packet->meta_handle %p", __func__,i, packet->meta_handle);
             packet->buffer_type = kMetadataBufferTypeCameraSource;
 #endif
         }
         mMetaBufCount = count;
     } else {
-        ALOGE("%s updating Camera Memory handle with gbm obj.", __func__);
+        CDBG("%s updating Camera Memory handle with gbm obj.", __func__);
         for (int i = 0; i < count; i ++) {
             mCameraMemory[i]->handle = (void *)mGbmBuffObject[i];
         }
     }
-    ALOGE("%s : mBufferCount =%d mMetaBufCount =%d E",__func__, mBufferCount, mMetaBufCount);
+    CDBG("%s : mBufferCount =%d mMetaBufCount =%d E",__func__, mBufferCount, mMetaBufCount);
     return NO_ERROR;
-}
-
-/*===========================================================================
- * FUNCTION   : AllocateNativeHandle
- *
- * DESCRIPTION:
- *
- * PARAMETERS :
- *
- * RETURN     :
- *==========================================================================*/
-
-void QCameraGenericBufferMemory::AllocateNativeHandle(
-    struct gbm_bo *bo)
-{
-/*
-    native_handle_t* p_handle      = NULL;
-    if(bo != NULL)
-    {
-        p_handle = gbm_bo_get_handle(bo)
-        p_handle->data[0] = gbm_bo_get_fd(bo);
-        p_handle->data[1] = reinterpret_cast<int>(bo);
-        if(NULL == p_handle)
-        {
-            ALOGE("Invalid native handle");
-        }
-    }
-    return p_handle;
-*/
 }
 
 /*===========================================================================
@@ -1271,10 +1238,10 @@ struct gbm_bo* QCameraGenericBufferMemory::AllocateGbmBufferObj(
     struct gbm_bo * m_pGbmBuffObject = NULL;
 
     if (-1 == gbm_format || -1 == gbm_usage) {
-        ALOGE("%s Invalid Argument", __func__);
+        CDBG_HIGH("%s Invalid Argument", __func__);
         return NULL;
     }
-    ALOGE("%s width = %d height = %d gbm format = 0x%x, gbm usage = 0x%x",
+    CDBG("%s width = %d height = %d gbm format = 0x%x, gbm usage = 0x%x",
         __func__,width, height, gbm_format, gbm_usage);
 
     m_pGbmBuffObject = gbm_bo_create(gbmDeviceObj, width, height,gbm_format, gbm_usage);
@@ -1283,7 +1250,7 @@ struct gbm_bo* QCameraGenericBufferMemory::AllocateGbmBufferObj(
         return NULL;
     }
 
-    ALOGE("%s gbm_bo %p queried FD = %d Format: %f => width: %d height:%d stride:%d ",
+    CDBG_HIGH("%s gbm_bo %p queried FD = %d Format: %f => width: %d height:%d stride:%d ",
         __func__,
         m_pGbmBuffObject,
         gbm_bo_get_fd(m_pGbmBuffObject),
@@ -1322,11 +1289,9 @@ struct gbm_bo * QCameraGenericBufferMemory::AllocateGbmBuffer(
         ret = gbm_perform(GBM_PERFORM_GET_BO_SIZE, pGbmBuffObject, &bo_size);
         if (GBM_ERROR_NONE != ret)
         {
-          ALOGE("%s Error in querying BO size", __func__);
+          CDBG_HIGH("%s Error in querying BO size", __func__);
          FreeGbmBufferObj(pGbmBuffObject);
         }
-
-        ALOGE("%s buffer object size:%d", __func__,bo_size);
 
         unsigned int bo_hdl = gbm_bo_get_handle(pGbmBuffObject).u32;
         int  bo_ion_fd      = gbm_bo_get_fd(pGbmBuffObject);
@@ -1336,10 +1301,11 @@ struct gbm_bo * QCameraGenericBufferMemory::AllocateGbmBuffer(
         mMemInfo->handle        = bo_ion_fd;
         mMemInfo->size          = bo_size;
 
-       ALOGE("%s GBM bo_hdl:%d bo_ion_fd %d GbmBuffObject %p", __func__, bo_hdl, bo_ion_fd, pGbmBuffObject);
+       CDBG_HIGH("%s GBM bo_size %dbo_hdl:%d bo_ion_fd %d GbmBuffObject %p",
+        __func__, bo_size, bo_hdl, bo_ion_fd, pGbmBuffObject);
 
     } else {
-        ALOGE("%s Invalid Gbm Buffer object", __func__);
+        CDBG_HIGH("%s Invalid Gbm Buffer object", __func__);
     }
     return pGbmBuffObject;
 }
@@ -1355,14 +1321,13 @@ struct gbm_bo * QCameraGenericBufferMemory::AllocateGbmBuffer(
  *==========================================================================*/
 void QCameraGenericBufferMemory::deallocate()
 {
-    ALOGE("%s E:", __func__);
-    //FreeGbmBufferObj(m_pGbmBuffObject);
+    CDBG_HIGH("%s E:", __func__);
     for (int i = 0; i < mBufferCount; i ++) {
         mCameraMemory[i]->release(mCameraMemory[i]);
         mCameraMemory[i] = NULL;
     }
     dealloc();
-    ALOGE("%s X:", __func__);
+    CDBG_HIGH("%s X:", __func__);
 }
 
 /*===========================================================================
@@ -1377,11 +1342,11 @@ void QCameraGenericBufferMemory::deallocate()
 
 void QCameraGenericBufferMemory::FreeGbmBufferObj(struct gbm_bo *m_pGbmBuffObject)
 {
-    ALOGE("%s E:", __func__);
+    CDBG("%s E:", __func__);
     if(m_pGbmBuffObject != NULL) {
         gbm_bo_destroy(m_pGbmBuffObject);
     }
-    ALOGE("%s X:", __func__);
+    CDBG("%s X:", __func__);
 }
 
 
@@ -1400,7 +1365,7 @@ void QCameraGenericBufferMemory::FreeGbmBufferObj(struct gbm_bo *m_pGbmBuffObjec
 camera_memory_t *QCameraGenericBufferMemory::getMemory(uint32_t index,
         bool bMetaQuery) const
 {
-    ALOGE("%s E: RecordingHint %d metadataQuery %d index %d mMetaBufCount %d mBufferCount %d",
+    CDBG("%s E: RecordingHint %d metadataQuery %d index %d mMetaBufCount %d mBufferCount %d",
         __func__, mStoreMetaInFrame, bMetaQuery, index, mMetaBufCount, mBufferCount);
     if(mStoreMetaInFrame) {
        if ((index >= mMetaBufCount || (!bMetaQuery && index >= mBufferCount)) &&
@@ -1464,7 +1429,7 @@ camera_memory_t *QCameraGenericBufferMemory::getMemory(uint32_t index,
 
 int QCameraGenericBufferMemory::getMetabufferCount()
 {
-    CDBG_HIGH(" %s : mMetaBufCount %d", __func__, mMetaBufCount);
+    CDBG(" %s : mMetaBufCount %d", __func__, mMetaBufCount);
     return mMetaBufCount;
 }
 
@@ -1635,11 +1600,11 @@ int QCameraGenericBufferMemory::closeNativeHandle(const void *data, bool metadat
                 }
             }
         } else {
-            ALOGE("Invalid Data. Could not release");
+            CDBG_HIGH("Invalid Data. Could not release");
             return BAD_VALUE;
         }
     } else {
-        ALOGW("Warning: Not of type video meta buffer");
+        CDBG_HIGH("Warning: Not of type video meta buffer");
     }
 #endif
     return rc;
@@ -1669,7 +1634,7 @@ int QCameraGenericBufferMemory::closeNativeHandle(const void *data)
         native_handle_close(packet->pHandle);
         native_handle_delete(packet->pHandle);
     } else {
-       ALOGE("Invalid Data. Could not release");
+       CDBG_HIGH("Invalid Data. Could not release");
         return BAD_VALUE;
     }
 #endif
