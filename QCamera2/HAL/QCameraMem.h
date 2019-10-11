@@ -236,7 +236,6 @@ public:
     virtual int getMatchBufIndex(const void *opaque, bool metadata) const;
     virtual void *getPtr(uint32_t index) const;
     void setMaxFPS(int maxFPS);
-    native_handle_t *getNativeHandle(uint32_t index, bool metadata = true);
     int closeNativeHandle(const void *data, bool metadata);
     static int closeNativeHandle(const void *data);
 
@@ -258,8 +257,7 @@ private:
     int mStoreMetaInFrame;
     int mMetaBufCount;
     camera_request_memory mGetMemory;
-    native_handle_t *mNativeHandle[MM_CAMERA_MAX_NUM_FRAMES];
-    struct gbm_bo  *mGbmBuffObject[MM_CAMERA_MAX_NUM_FRAMES];
+    struct gbm_bo *mGbmBuffObject[MM_CAMERA_MAX_NUM_FRAMES];
 
 protected:
     camera_memory_t *mMetadata[MM_CAMERA_MAX_NUM_FRAMES];

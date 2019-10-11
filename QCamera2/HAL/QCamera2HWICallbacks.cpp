@@ -1027,14 +1027,11 @@ void QCamera2HardwareInterface::nodisplay_preview_stream_cb_routine(
         metaBufCount = gbmMemObj->getMetabufferCount();
         CDBG("[KPI Perf] %s : mStoreMetaDataInFrame %d metaBufCount %d", __func__,
             pme->mStoreMetaDataInFrame, metaBufCount);
-        gbmMemObj->getNativeHandle(frame->buf_idx);
         if (gbm_mem) {
             if (pme->mStoreMetaDataInFrame &&  metaBufCount > 0) {
                 media_metadata_buffer *packet=  (media_metadata_buffer *)gbm_mem->data;
                 if (packet) {
-                    native_handle_t *hnd = (native_handle_t*)(packet->meta_handle);
-                    if (hnd) {
-                       struct gbm_bo  *pGbmBuffObject  = (struct gbm_bo *)hnd;
+                       struct gbm_bo  *pGbmBuffObject  = (struct gbm_bo *)(packet->meta_handle);
                        if (pGbmBuffObject) {
                           int gbm_fd = gbm_bo_get_fd(pGbmBuffObject);
                           CDBG_HIGH("%s: CAMERA_MSG_PREVIEW_FRAME gbm_fd--> %d", __func__, gbm_fd);
@@ -1042,11 +1039,8 @@ void QCamera2HardwareInterface::nodisplay_preview_stream_cb_routine(
                            CDBG_HIGH("%s: gbm_bo [NULL]", __func__);
                        }
                     } else {
-                        CDBG_HIGH("%s: native_handle_t [NULL]", __func__);
+                        CDBG_HIGH("%s: media_metadata_buffer [NULL]", __func__);
                     }
-                } else {
-                    CDBG_HIGH("%s: media_metadata_buffer [NULL]", __func__);
-                }
             } else {
                 CDBG("%s: Parse camera memory", __func__);
                 struct gbm_bo  *pGbmBuffObject  = (struct gbm_bo *)gbm_mem->handle;
@@ -1293,27 +1287,20 @@ void QCamera2HardwareInterface::video_stream_cb_routine(mm_camera_super_buf_t *s
     if (NULL != gbmMemObj) {
         CDBG("[KPI Perf] %s : pme->mStoreMetaDataInFrame %d", __func__, pme->mStoreMetaDataInFrame);
         gbm_mem = gbmMemObj->getMemory(frame->buf_idx, pme->mStoreMetaDataInFrame > 0? true:false );
-        gbmMemObj->getNativeHandle(frame->buf_idx);
         media_metadata_buffer *packet=  (media_metadata_buffer *)gbm_mem->data;
         if (pme->mStoreMetaDataInFrame) {
             media_metadata_buffer *packet=  (media_metadata_buffer *)gbm_mem->data;
             if (packet) {
-                native_handle_t *hnd = (native_handle_t*)(packet->meta_handle);
-                if (hnd) {
-                   struct gbm_bo  *mGbmBuffObject  = (struct gbm_bo *)hnd;
+                   struct gbm_bo  *mGbmBuffObject  = (struct gbm_bo *)(packet->meta_handle);
                    if (mGbmBuffObject) {
                       int gbm_fd = gbm_bo_get_fd(mGbmBuffObject);
                       CDBG_HIGH("%s: CAMERA_MSG_VIDEO_FRAME gbm_fd--> %d", __func__, gbm_fd);
-                   } else
-                   {
+                   } else {
                        CDBG_HIGH("%s: gbm_bo [NULL]", __func__);
                    }
                 } else {
-                    CDBG_HIGH("%s: native_handle_t [NULL]", __func__);
+                    CDBG_HIGH("%s: media_metadata_buffer [NULL]", __func__);
                 }
-            } else {
-                CDBG_HIGH("%s: media_metadata_buffer [NULL]", __func__);
-            }
         } else {
             CDBG_HIGH("%s: No need to parse meta data", __func__);
         }
