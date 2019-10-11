@@ -1201,7 +1201,7 @@ int QCameraGenericBufferMemory::allocate(uint8_t count, size_t size)
                    return NO_MEMORY;
                 }
             }
-            packet->meta_handle = mNativeHandle[i];
+            packet->meta_handle = (gbm_bo *)mNativeHandle[i];
             packet->buffer_type = kMetadataBufferTypeCameraSource;
 #endif
         }
@@ -2070,7 +2070,7 @@ int QCameraVideoMemory::allocate(uint8_t count, size_t size)
             }
         }
         nh = mNativeHandle[i];
-        packet->meta_handle = mNativeHandle[i];
+        packet->meta_handle = (gbm_bo *)mNativeHandle[i];
         packet->buffer_type = kMetadataBufferTypeCameraSource;
 #endif
 
@@ -2139,9 +2139,9 @@ int QCameraVideoMemory::allocateMore(uint8_t count, size_t size)
         nh = mNativeHandle[i];
 #else
         mNativeHandle[i] = native_handle_create(1, VIDEO_METADATA_NUM_INTS);
-        packet->meta_handle = mNativeHandle[i];
+        packet->meta_handle = (gbm_bo *)mNativeHandle[i];
         packet->buffer_type = kMetadataBufferTypeCameraSource;
-        nh = const_cast<native_handle_t *>(packet->meta_handle);
+        //nh = const_cast<gbm_bo *>(packet->meta_handle);
 #endif
 
         if (!nh) {

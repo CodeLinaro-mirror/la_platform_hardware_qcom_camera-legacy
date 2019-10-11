@@ -36,8 +36,10 @@
 #include <stdlib.h>
 #include <utils/Errors.h>
 #include <utils/Trace.h>
+#ifndef __LIBGBM__
 #include "gralloc_priv.h"
 #include <cutils/native_handle.h>
+#endif
 
 #include <binder/Parcel.h>
 #include <binder/IServiceManager.h>

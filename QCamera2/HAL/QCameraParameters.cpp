@@ -35,7 +35,9 @@
 #include <utils/Log.h>
 #include <string.h>
 #include <stdlib.h>
+#ifndef __LIBGBM__
 #include <gralloc_priv.h>
+#endif
 #include <sys/sysinfo.h>
 #include "QCamera2HWI.h"
 #include "QCameraParameters.h"
@@ -8544,8 +8546,9 @@ int32_t QCameraParameters::getStreamDimension(cam_stream_type_t streamType,
  *==========================================================================*/
 int QCameraParameters::getPreviewHalPixelFormat() const
 {
-    int32_t halPixelFormat;
+    int32_t halPixelFormat = mPreviewFormat;
 
+#ifndef __LIBGBM__
     switch (mPreviewFormat) {
     case CAM_FORMAT_YUV_420_NV12:
         halPixelFormat = HAL_PIXEL_FORMAT_YCbCr_420_SP;
@@ -8568,7 +8571,8 @@ int QCameraParameters::getPreviewHalPixelFormat() const
         halPixelFormat = HAL_PIXEL_FORMAT_YCrCb_420_SP;
         break;
     }
-    CDBG_HIGH("%s: format %d\n", __func__, halPixelFormat);
+#endif
+    CDBG_HIGH("%s: mPreviewFormat %d  format %d\n", __func__, mPreviewFormat,  halPixelFormat);
     return halPixelFormat;
 }
 
