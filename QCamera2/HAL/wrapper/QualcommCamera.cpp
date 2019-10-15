@@ -95,8 +95,7 @@ QCamera2HardwareInterface *util_get_Hal_obj( struct camera_device * device)
 {
     QCamera2HardwareInterface *hardware = NULL;
     if(device && device->priv){
-        camera_hardware_t *camHal = (camera_hardware_t *)device->priv;
-        hardware = camHal->hardware;
+        hardware = (QCamera2HardwareInterface *)device->priv;
     }
     return hardware;
 }

@@ -7,5 +7,6 @@ dirs += mm-image-codec/qomx_core
 #dirs += QCamera2
 dirs += QCamera2/stack
 dirs += QCamera2/HAL
+dirs += QCamera2/HAL/test/camera-hal-test
 
 SUBDIRS = $(dirs)

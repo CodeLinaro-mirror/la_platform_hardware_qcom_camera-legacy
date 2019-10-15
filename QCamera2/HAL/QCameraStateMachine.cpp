@@ -467,7 +467,6 @@ int32_t QCameraStateMachine::procEvtPreviewStoppedState(qcamera_sm_evt_enum_t ev
         {
             ALOGE("%s: cannot handle evt(%d) in state(%d)", __func__, evt, m_state);
             rc = INVALID_OPERATION;
-            ALOGE("%s: QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME in procEvtPreviewStoppedState --> %d", __func__, rc);
             result.status = rc;
             result.request_api = evt;
             result.result_type = QCAMERA_API_RESULT_TYPE_DEF;
@@ -782,7 +781,6 @@ int32_t QCameraStateMachine::procEvtPreviewReadyState(qcamera_sm_evt_enum_t evt,
     case QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME:
         {
             rc = m_parent->releasePreviewFrame((const void *)payload);
-            ALOGE("%s: QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME in procEvtPreviewReadyState --> %d", __func__, rc);
             result.status = rc;
             result.request_api = evt;
             result.result_type = QCAMERA_API_RESULT_TYPE_DEF;
@@ -1096,7 +1094,6 @@ int32_t QCameraStateMachine::procEvtPreviewingState(qcamera_sm_evt_enum_t evt,
     case QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME:
         {
             rc = m_parent->releasePreviewFrame((const void *)payload);
-            ALOGE("%s: QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME in procEvtPreviewingState --> %d", __func__, rc);
             result.status = rc;
             result.request_api = evt;
             result.result_type = QCAMERA_API_RESULT_TYPE_DEF;
@@ -1389,7 +1386,6 @@ int32_t QCameraStateMachine::procEvtPrepareSnapshotState(qcamera_sm_evt_enum_t e
     case QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME:
         {
             rc = m_parent->releasePreviewFrame((const void *)payload);
-            ALOGE("%s: QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME in procEvtPrepareSnapshotState --> %d", __func__, rc);
             result.status = rc;
             result.request_api = evt;
             result.result_type = QCAMERA_API_RESULT_TYPE_DEF;
@@ -1658,7 +1654,6 @@ int32_t QCameraStateMachine::procEvtPicTakingState(qcamera_sm_evt_enum_t evt,
     case QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME:
         {
             rc = m_parent->releasePreviewFrame((const void *)payload);
-            ALOGE("%s: QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME in procEvtPicTakingState --> %d", __func__, rc);
             result.status = rc;
             result.request_api = evt;
             result.result_type = QCAMERA_API_RESULT_TYPE_DEF;
@@ -2035,7 +2030,6 @@ int32_t QCameraStateMachine::procEvtRecordingState(qcamera_sm_evt_enum_t evt,
     case QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME:
         {
             rc = m_parent->releasePreviewFrame((const void *)payload);
-            ALOGE("%s: QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME in procEvtRecordingState --> %d", __func__, rc);
             result.status = rc;
             result.request_api = evt;
             result.result_type = QCAMERA_API_RESULT_TYPE_DEF;
@@ -2405,7 +2399,6 @@ int32_t QCameraStateMachine::procEvtVideoPicTakingState(qcamera_sm_evt_enum_t ev
     case QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME:
         {
             rc = m_parent->releasePreviewFrame((const void *)payload);
-            ALOGE("%s: QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME in procEvtVideoPicTakingState --> %d", __func__, rc);
             result.status = rc;
             result.request_api = evt;
             result.result_type = QCAMERA_API_RESULT_TYPE_DEF;
@@ -2771,7 +2764,6 @@ int32_t QCameraStateMachine::procEvtPreviewPicTakingState(qcamera_sm_evt_enum_t 
     case QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME:
         {
             rc = m_parent->releasePreviewFrame((const void *)payload);
-            ALOGE("%s: QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME in procEvtPreviewPicTakingState --> %d", __func__, rc);
             result.status = rc;
             result.request_api = evt;
             result.result_type = QCAMERA_API_RESULT_TYPE_DEF;

@@ -49,7 +49,6 @@ typedef struct VideoNativeHandleMetadata media_metadata_buffer;
 typedef struct encoder_media_buffer_type media_metadata_buffer;
 #endif
 
-
 namespace qcamera {
 
 /*===========================================================================
@@ -1018,49 +1017,48 @@ void QCamera2HardwareInterface::nodisplay_preview_stream_cb_routine(
     else
         timeStamp = (frame->ts.tv_sec) * 1000000000LL + frame->ts.tv_nsec;
 
+    CDBG_HIGH("%s Send Video frame to services/encoder TimeStamp : %lld", __func__, timeStamp);
+
     QCameraGenericBufferMemory *gbmMemObj = (QCameraGenericBufferMemory *)frame->mem_info;
     camera_memory_t *gbm_mem = NULL;
     if (gbmMemObj != NULL) {
         int metaBufCount = 0;
         gbm_mem = gbmMemObj->getMemory(frame->buf_idx, pme->mStoreMetaDataInFrame > 0? true:false);
         metaBufCount = gbmMemObj->getMetabufferCount();
-        CDBG_HIGH("[KPI Perf] %s : mStoreMetaDataInFrame %d metaBufCount %d", __func__,
+        CDBG("[KPI Perf] %s : mStoreMetaDataInFrame %d metaBufCount %d", __func__,
             pme->mStoreMetaDataInFrame, metaBufCount);
         gbmMemObj->getNativeHandle(frame->buf_idx);
         if (gbm_mem) {
             if (pme->mStoreMetaDataInFrame &&  metaBufCount > 0) {
                 media_metadata_buffer *packet=  (media_metadata_buffer *)gbm_mem->data;
-                //ALOGE("%s: packet [%p]", __func__, packet);
                 if (packet) {
                     native_handle_t *hnd = (native_handle_t*)(packet->meta_handle);
-                    //ALOGE("%s: hnd [%p]", __func__, hnd);
                     if (hnd) {
                        struct gbm_bo  *pGbmBuffObject  = (struct gbm_bo *)hnd;
-                       //ALOGE("%s: gbm_bo [%p]", __func__, mGbmBuffObject);
                        if (pGbmBuffObject) {
                           int gbm_fd = gbm_bo_get_fd(pGbmBuffObject);
-                          ALOGE("%s: CAMERA_MSG_PREVIEW_FRAME gbm_fd--> %d", __func__, gbm_fd);
+                          CDBG_HIGH("%s: CAMERA_MSG_PREVIEW_FRAME gbm_fd--> %d", __func__, gbm_fd);
                        } else {
-                           ALOGE("%s: gbm_bo [NULL]", __func__);
+                           CDBG_HIGH("%s: gbm_bo [NULL]", __func__);
                        }
                     } else {
-                        ALOGE("%s: native_handle_t [NULL]", __func__);
+                        CDBG_HIGH("%s: native_handle_t [NULL]", __func__);
                     }
                 } else {
-                    ALOGE("%s: media_metadata_buffer [NULL]", __func__);
+                    CDBG_HIGH("%s: media_metadata_buffer [NULL]", __func__);
                 }
             } else {
-                ALOGE("%s: Parse camera memory", __func__);
+                CDBG("%s: Parse camera memory", __func__);
                 struct gbm_bo  *pGbmBuffObject  = (struct gbm_bo *)gbm_mem->handle;
                 if (pGbmBuffObject) {
                       int gbm_fd = gbm_bo_get_fd(pGbmBuffObject);
-                      ALOGE("%s: CAMERA_MSG_PREVIEW_FRAME gbm_fd--> %d", __func__, gbm_fd);
+                      CDBG_HIGH("%s: CAMERA_MSG_PREVIEW_FRAME gbm_fd--> %d", __func__, gbm_fd);
                  } else {
-                      ALOGE("%s: gbm_bo [NULL]", __func__);
+                      CDBG_HIGH("%s: gbm_bo [NULL]", __func__);
                  }
             }
        } else {
-            ALOGE("%s: gbm_mem : NULL", __func__);
+            CDBG_HIGH("%s: gbm_mem : NULL", __func__);
        }
     }
     if (NULL != gbmMemObj && NULL != gbm_mem) {
@@ -1080,17 +1078,17 @@ void QCamera2HardwareInterface::nodisplay_preview_stream_cb_routine(
             cbArg.release_cb = returnStreamBuffer;
             int32_t rc = pme->m_cbNotifier.notifyCallback(cbArg);
             if (rc != NO_ERROR) {
-                ALOGE("%s: fail sending data notify", __func__);
+                CDBG_HIGH("%s: fail sending data notify", __func__);
                 stream->bufDone(frame->buf_idx);
             } else {
-                    ALOGE("%s QCAMERA_DATA_TIMESTAMP_CALLBACK - CAMERA_MSG_PREVIEW_FRAME", __func__);
+                    CDBG_HIGH("%s QCAMERA_DATA_TIMESTAMP_CALLBACK - CAMERA_MSG_PREVIEW_FRAME", __func__);
             }
         } else {
             stream->bufDone(frame->buf_idx);
         }
     }
     free(super_frame);
-    CDBG_HIGH("[KPI Perf] %s X",__func__);
+    CDBG("[KPI Perf] %s X",__func__);
 }
 
 /*===========================================================================
@@ -1289,38 +1287,35 @@ void QCamera2HardwareInterface::video_stream_cb_routine(mm_camera_super_buf_t *s
           frame->ts.tv_nsec);
     nsecs_t timeStamp;
     timeStamp = nsecs_t(frame->ts.tv_sec) * 1000000000LL + frame->ts.tv_nsec;
-    CDBG("Send Video frame to services/encoder TimeStamp : %lld", timeStamp);
+    CDBG_HIGH("%s Send Video frame to services/encoder TimeStamp : %lld", __func__,timeStamp);
     gbmMemObj = (QCameraGenericBufferMemory *)frame->mem_info;
     camera_memory_t *gbm_mem = NULL;
     if (NULL != gbmMemObj) {
-        CDBG_HIGH("[KPI Perf] %s : pme->mStoreMetaDataInFrame %d", __func__, pme->mStoreMetaDataInFrame);
+        CDBG("[KPI Perf] %s : pme->mStoreMetaDataInFrame %d", __func__, pme->mStoreMetaDataInFrame);
         gbm_mem = gbmMemObj->getMemory(frame->buf_idx, pme->mStoreMetaDataInFrame > 0? true:false );
         gbmMemObj->getNativeHandle(frame->buf_idx);
         media_metadata_buffer *packet=  (media_metadata_buffer *)gbm_mem->data;
         if (pme->mStoreMetaDataInFrame) {
             media_metadata_buffer *packet=  (media_metadata_buffer *)gbm_mem->data;
-            //ALOGE("%s: packet [%p]", __func__, packet);
             if (packet) {
                 native_handle_t *hnd = (native_handle_t*)(packet->meta_handle);
-                //ALOGE("%s: hnd [%p]", __func__, hnd);
                 if (hnd) {
                    struct gbm_bo  *mGbmBuffObject  = (struct gbm_bo *)hnd;
-                   //ALOGE("%s: gbm_bo [%p]", __func__, mGbmBuffObject);
                    if (mGbmBuffObject) {
                       int gbm_fd = gbm_bo_get_fd(mGbmBuffObject);
-                      ALOGE("%s: CAMERA_MSG_VIDEO_FRAME gbm_fd--> %d", __func__, gbm_fd);
+                      CDBG_HIGH("%s: CAMERA_MSG_VIDEO_FRAME gbm_fd--> %d", __func__, gbm_fd);
                    } else
                    {
-                       ALOGE("%s: gbm_bo [NULL]", __func__);
+                       CDBG_HIGH("%s: gbm_bo [NULL]", __func__);
                    }
                 } else {
-                    ALOGE("%s: native_handle_t [NULL]", __func__);
+                    CDBG_HIGH("%s: native_handle_t [NULL]", __func__);
                 }
             } else {
-                ALOGE("%s: media_metadata_buffer [NULL]", __func__);
+                CDBG_HIGH("%s: media_metadata_buffer [NULL]", __func__);
             }
         } else {
-            ALOGE("%s: No need to parse meta data", __func__);
+            CDBG_HIGH("%s: No need to parse meta data", __func__);
         }
     }
     if (NULL != gbmMemObj && NULL != gbm_mem) {
@@ -1335,10 +1330,10 @@ void QCamera2HardwareInterface::video_stream_cb_routine(mm_camera_super_buf_t *s
             cbArg.timestamp = timeStamp;
             int32_t rc = pme->m_cbNotifier.notifyCallback(cbArg);
             if (rc != NO_ERROR) {
-                ALOGE("%s: fail sending data notify", __func__);
+                CDBG_HIGH("%s: fail sending data notify", __func__);
                 stream->bufDone(frame->buf_idx);
             } else {
-                ALOGE("%s: QCAMERA_DATA_TIMESTAMP_CALLBACK - CAMERA_MSG_VIDEO_FRAME ", __func__);
+                CDBG_HIGH("%s: QCAMERA_DATA_TIMESTAMP_CALLBACK - CAMERA_MSG_VIDEO_FRAME ", __func__);
             }
         }
     }
