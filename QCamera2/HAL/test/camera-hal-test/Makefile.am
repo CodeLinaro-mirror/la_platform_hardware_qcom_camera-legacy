@@ -6,7 +6,7 @@ camera_hal_test_SOURCES = QCamera2HALTest.cpp
 AM_CFLAGS = -Wall -Wextra -Werror -Wno-unused-parameter -O0
 
 if TARGET_USES_LIBGBM
-AM_CXXFLAGS = -D__LIBGBM__
+AM_CXXFLAGS = -DUSE_GBM
 endif
 
 camera_hal_test_CPPFLAGS  = -I$(WORKSPACE)/display/display-hal/libgralloc

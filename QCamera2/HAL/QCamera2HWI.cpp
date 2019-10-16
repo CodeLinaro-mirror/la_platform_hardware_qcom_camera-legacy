@@ -36,7 +36,7 @@
 #include <stdlib.h>
 #include <utils/Errors.h>
 #include <utils/Trace.h>
-#ifndef __LIBGBM__
+#ifndef USE_GBM
 #include "gralloc_priv.h"
 #include <cutils/native_handle.h>
 #endif
