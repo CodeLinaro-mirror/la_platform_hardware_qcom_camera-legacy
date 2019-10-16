@@ -41,12 +41,9 @@
 #include "QCamera2HALTest.h"
 #include <gbm_priv.h>
 #include <gbm.h>
-
 #include <libstagefrighthw/QComOMXMetadata.h>
-struct encoder_media_buffer_type {
-       int buffer_type;
-       struct gbm_bo *meta_handle;
-};
+
+using namespace android;
 
 static hw_module_t * module;
 struct hw_device_t hw_dev;
