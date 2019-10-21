@@ -31,7 +31,7 @@ libqcamera2_la_CPPFLAGS += -include sys/ioctl.h
 libqcamera2_la_CPPFLAGS += -include cutils/trace.h
 libqcamera2_la_CPPFLAGS += -include sys/stat.h
 if TARGET_USES_LIBGBM
-libqcamera2_la_CPPFLAGS += -D__LIBGBM__
+libqcamera2_la_CPPFLAGS += -DUSE_GBM
 endif
 
 

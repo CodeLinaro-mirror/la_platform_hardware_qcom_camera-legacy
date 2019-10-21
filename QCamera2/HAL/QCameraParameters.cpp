@@ -35,7 +35,7 @@
 #include <utils/Log.h>
 #include <string.h>
 #include <stdlib.h>
-#ifndef __LIBGBM__
+#ifndef USE_GBM
 #include <gralloc_priv.h>
 #endif
 #include <sys/sysinfo.h>
@@ -8548,7 +8548,7 @@ int QCameraParameters::getPreviewHalPixelFormat() const
 {
     int32_t halPixelFormat = mPreviewFormat;
 
-#ifndef __LIBGBM__
+#ifndef USE_GBM
     switch (mPreviewFormat) {
     case CAM_FORMAT_YUV_420_NV12:
         halPixelFormat = HAL_PIXEL_FORMAT_YCbCr_420_SP;
