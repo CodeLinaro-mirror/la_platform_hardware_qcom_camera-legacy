@@ -358,6 +358,7 @@ public:
     static const char PIXEL_FORMAT_YV12[]; // NV12
     static const char PIXEL_FORMAT_NV12[]; //NV12
     static const char QC_PIXEL_FORMAT_NV12_VENUS[]; //NV12 VENUS
+    static const char QC_PIXEL_FORMAT_NV21_VENUS[]; //NV21 VENUS
 
     // Values for raw picture format
     static const char QC_PIXEL_FORMAT_YUV_RAW_8BIT_YUYV[];
@@ -601,6 +602,7 @@ public:
     int32_t updateParameters(QCameraParameters&, bool &needRestart);
     int32_t commitParameters();
     int getPreviewHalPixelFormat() const;
+    int getVideoHalPixelFormat() const;
     int32_t getStreamRotation(cam_stream_type_t streamType,
                                cam_pp_feature_config_t &featureConfig,
                                cam_dimension_t &dim);
@@ -762,6 +764,7 @@ private:
     int32_t setPictureSize(const QCameraParameters& );
     int32_t setLiveSnapshotSize(const QCameraParameters& );
     int32_t setPreviewFormat(const QCameraParameters& );
+    int32_t setVideoFormat(const QCameraParameters& );
     int32_t setPictureFormat(const QCameraParameters& );
     int32_t setOrientation(const QCameraParameters& );
     int32_t setJpegThumbnailSize(const QCameraParameters& );
@@ -931,6 +934,7 @@ private:
     static const cam_dimension_t THUMBNAIL_SIZES_MAP[];
     static const QCameraMap<cam_auto_exposure_mode_type> AUTO_EXPOSURE_MAP[];
     static const QCameraMap<cam_format_t> PREVIEW_FORMATS_MAP[];
+    static const QCameraMap<cam_format_t> VIDEO_FORMATS_MAP[];
     static const QCameraMap<cam_format_t> PICTURE_TYPES_MAP[];
     static const QCameraMap<cam_focus_mode_type> FOCUS_MODES_MAP[];
     static const QCameraMap<cam_effect_mode_type> EFFECT_MODES_MAP[];
@@ -973,6 +977,7 @@ private:
     bool m_bDebugFps;               // if FPS need to be logged
     cam_focus_mode_type mFocusMode;
     cam_format_t mPreviewFormat;
+    cam_format_t mVideoFormat;
     int32_t mPictureFormat;         // could be CAMERA_PICTURE_TYPE_JPEG or cam_format_t
     bool m_bNeedRestart;            // if preview needs restart after parameters updated
     bool m_bNoDisplayMode;

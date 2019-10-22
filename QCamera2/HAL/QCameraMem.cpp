@@ -1006,14 +1006,23 @@ int QCameraGenericBufferMemory::GetGbmFormat(
   switch (user_format) {
 
     case CAM_FORMAT_YUV_420_NV12:
-    case CAM_FORMAT_BAYER_QCOM_RAW_10BPP_GRBG:
-      format = GBM_FORMAT_YCbCr_420_888;
-      CDBG("GBM_FORMAT_YCbCr_420_888");
+      format = GBM_FORMAT_YCbCr_420_SP;
+      CDBG("GBM_FORMAT_YCbCr_420_SP");
       break;
 
     case CAM_FORMAT_YUV_420_NV21:
       format = GBM_FORMAT_YCbCr_420_SP;
       CDBG("GBM_FORMAT_YCbCr_420_SP");
+      break;
+
+    case CAM_FORMAT_YUV_420_NV12_VENUS:
+      format = GBM_FORMAT_YCbCr_420_SP_VENUS;
+      CDBG("GBM_FORMAT_YCbCr_420_SP_VENUS");
+      break;
+
+    case CAM_FORMAT_YUV_420_NV21_VENUS:
+      format = GBM_FORMAT_YCbCr_420_SP_VENUS;
+      CDBG("GBM_FORMAT_YCbCr_420_SP_VENUS");
       break;
 
     default:

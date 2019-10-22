@@ -1859,15 +1859,14 @@ QCameraMemory *QCamera2HardwareInterface::allocateStreamBuf(
             ALOGE("CAM_STREAM_TYPE_VIDEO ::using GBM");
             cam_dimension_t dim;
             int minFPS, maxFPS;
-            cam_format_t fmt;
-            mParameters.getStreamFormat(CAM_STREAM_TYPE_VIDEO,fmt);
             QCameraGenericBufferMemory *gbmMemory = NULL;
             gbmMemory = new QCameraGenericBufferMemory(mGetMemory, mCallbackCookie);
             mParameters.getStreamDimension(stream_type, dim);
             mParameters.getPreviewFpsRange(&minFPS, &maxFPS);
             if (gbmMemory) {
-                gbmMemory->setStreaminfo( dim.width, dim.height, stride, scanline, fmt, maxFPS,
-                    bRecordingHint, bStoreMetaDataInFrame);
+                gbmMemory->setStreaminfo( dim.width, dim.height, stride, scanline,
+                  mParameters.getVideoHalPixelFormat(), maxFPS,
+                  bRecordingHint, bStoreMetaDataInFrame);
             }
             mem = gbmMemory;
         }
