@@ -14,6 +14,7 @@ libqcamera2_la_CPPFLAGS = \
         -I$(WORKSPACE)/display/display-hal/libqdutils \
         -I$(WORKSPACE)/display/display-hal/libqservice \
         -I$(WORKSPACE)/hardware/qcom/media/libstagefrighthw \
+        -I$(WORKSPACE)/frameworks/libcamera_client/include \
         -I$(WORKSPACE)/system/media/camera/include \
         -I$(WORKSPACE)/system/core/include \
         -I$(curr_path)/../../mm-image-codec/qexif \
