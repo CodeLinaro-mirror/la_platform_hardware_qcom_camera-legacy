@@ -52,6 +52,7 @@ static void *libptr;
 camera_memory_t * handle;
 
 int recording_hint = 0;
+int store_meta_data_in_buffer = 0;
 
 int (*hal_get_number_of_cameras)();
 int (*hal_camera_device_open)(const struct hw_module_t* module, const char* id,
@@ -471,6 +472,10 @@ void __data_cb(int32_t msg_type, const camera_memory_t *data,
         ALOGV("%s:%d: CAMERA_MSG_RAW_IMAGE", __func__, __LINE__);
     }
 
+    if (msg_type & CAMERA_MSG_COMPRESSED_IMAGE) {
+        ALOGV("%s:%d: CAMERA_MSG_COMPRESSED_IMAGE", __func__, __LINE__);
+    }
+
     if (msg_type & CAMERA_MSG_POSTVIEW_FRAME) {
         ALOGV("%s:%d: CAMERA_MSG_POSTVIEW_FRAME", __func__, __LINE__);
     }
@@ -494,7 +499,7 @@ void __data_cb_timestamp(nsecs_t timestamp, int32_t msg_type,
 
     if (msg_type & CAMERA_MSG_PREVIEW_FRAME) {
         ALOGV("%s:%d: CAMERA_MSG_PREVIEW_FRAME : recording_hint %d", __func__, __LINE__, recording_hint);
-        if (recording_hint) {
+        if (recording_hint || store_meta_data_in_buffer) {
             if (dump_enable) {
                 encoder_media_buffer_type *packet =reinterpret_cast< encoder_media_buffer_type *>(data->data);
 	        struct gbm_bo *bo =packet->meta_handle;
@@ -626,12 +631,18 @@ int main(int argc, char *argv[])
     bool use_case_single_encoding = false;
     bool use_case_preview_and_encoding = false;
     bool use_case_dual_encoding = false;
+    bool use_case_single_preview_snapshot = false;
+    bool use_case_single_encoding_snapshot = false;
+    bool use_case_dual_encoding_snapshot = false;
 
     printf("Usecase Menu:\n");
     printf("  1:Single stream preview\n");
     printf("  2:Single stream encoding\n");
     printf("  3:Two streams preview and encoding\n");
     printf("  4:Two stream encoding\n");
+    printf("  5:Single Stream Preview and Snapshot\n");
+    printf("  6:Single Stream Encoding and Snapshot\n");
+    printf("  7:Dual Stream Encoding and Snapshot\n");
     printf("Select Usecase:");
     scanf("%d",&mode);
 
@@ -647,6 +658,15 @@ int main(int argc, char *argv[])
     } else if (mode == 4) {
         use_case_dual_encoding = true;
         printf("use_case_dual_encoding selected\n");
+    } else if (mode == 5) {
+        use_case_single_preview_snapshot = true;
+        printf("use_case_single_preview_snapshot selected\n");
+    } else if (mode == 6) {
+        use_case_single_encoding_snapshot = true;
+        printf("use_case_single_encoding_snapshot selected\n");
+    } else if (mode == 7) {
+        use_case_dual_encoding_snapshot = true;
+        printf("use_case_dual_encoding_snapshot selected\n");
     } else {
         printf("ERROR: Invalid Entry!!!\n");
         return -1;
@@ -683,18 +703,28 @@ int main(int argc, char *argv[])
     camera_paramters.unflatten(android::String8(get_parameters()));
     ALOGV("%s:%d: Supported preview sizes: %s ", __func__, __LINE__, camera_paramters.get("preview-size-values"));
     ALOGV("%s:%d: Supported video   sizes: %s ", __func__, __LINE__, camera_paramters.get("video-size-values"));
+    ALOGV("%s:%d: Supported capture   sizes: %s ", __func__, __LINE__, camera_paramters.get("picture-size-values"));
     camera_paramters.set("low-power-mode", "enable");
     camera_paramters.set("no-display-mode", "1");
     camera_paramters.set("preview-size", "640x480");
     camera_paramters.set("video-size", "640x480");
+    camera_paramters.set("picture-size", "640x480");
     camera_paramters.set("recording-hint", "false");
     camera_paramters.set("store-meta-data-in-buffers", "false");
-    if (use_case_single_encoding || use_case_dual_encoding) {
+    if (use_case_dual_encoding ||
+        use_case_dual_encoding_snapshot) {
+
       camera_paramters.set("recording-hint", "true");
       camera_paramters.set("store-meta-data-in-buffers", "true");
       store_meta_data_in_buffers(1);
       printf("recording-hint [TRUE]\n");
       printf("store-meta-data-in-buffers [TRUE]\n");
+    } else if (use_case_single_encoding || use_case_single_encoding_snapshot){
+      camera_paramters.set("store-meta-data-in-buffers", "true");
+      store_meta_data_in_buffers(1);
+      printf("store-meta-data-in-buffers [TRUE]\n");
+      printf("recording-hint [FALSE]\n");
+      store_meta_data_in_buffer = 1;
     } else {
         printf("recording-hint [FALSE]\n");
         printf("store-meta-data-in-buffers [FALSE]\n");
@@ -715,14 +745,14 @@ int main(int argc, char *argv[])
         //CAMERA_MSG_ZOOM             | // notifyCallback
         CAMERA_MSG_PREVIEW_FRAME    | // dataCallback
         CAMERA_MSG_VIDEO_FRAME      | // data_timestamp_callback
-        //CAMERA_MSG_POSTVIEW_FRAME   | // dataCallback
-        //CAMERA_MSG_RAW_IMAGE        | // dataCallback
-        //CAMERA_MSG_COMPRESSED_IMAGE | // dataCallback
-        //CAMERA_MSG_RAW_IMAGE_NOTIFY | // dataCallback
+        CAMERA_MSG_POSTVIEW_FRAME   | // dataCallback
+        CAMERA_MSG_RAW_IMAGE        | // dataCallback
+        CAMERA_MSG_COMPRESSED_IMAGE | // dataCallback
+        CAMERA_MSG_RAW_IMAGE_NOTIFY | // dataCallback
         CAMERA_MSG_PREVIEW_METADATA | // dataCallback
         //CAMERA_MSG_FOCUS_MOVE       | // notifyCallback
         //CAMERA_MSG_STATS_DATA       |
-        //CAMERA_MSG_META_DATA        |
+        CAMERA_MSG_META_DATA        |
         CAMERA_MSG_ERROR;
 
     enable_msg_type(msg_type);
@@ -739,6 +769,107 @@ int main(int argc, char *argv[])
             return -1;
         }
 
+        sleep(5);
+
+        printf("stop_preview\n");
+        rc = stop_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+
+    }
+
+    else if (use_case_single_encoding_snapshot) {
+
+
+        printf("start_preview \n");
+        rc = start_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(10);
+
+        printf("Take snapshot\n");
+        rc = take_picture();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(10);
+
+        printf("stop_preview\n");
+        rc = stop_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+
+    }
+
+    else if (use_case_dual_encoding_snapshot) {
+
+
+        printf("start_preview \n");
+        rc = start_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(5);
+
+        printf("start_recording\n");
+        rc = start_recording();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(5);
+
+        printf("Take snapshot\n");
+        rc = take_picture();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(5);
+
+        printf("stop_recording\n");
+        rc = stop_recording();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(5);
+
+        printf("stop_preview\n");
+        rc = stop_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+
+    }
+
+    else if (use_case_single_preview_snapshot) {
+
+        printf("Snapshot \n");
+
+        printf("start_preview \n");
+        rc = start_preview();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
+        sleep(5);
+
+        printf("Take snapshot\n");
+        rc = take_picture();
+        if (rc) {
+            ALOGE("%s:%d: failed: %d ", __func__, __LINE__, rc);
+            return -1;
+        }
         sleep(5);
 
         printf("stop_preview\n");

@@ -1783,8 +1783,8 @@ QCameraMemory *QCamera2HardwareInterface::allocateStreamBuf(
 
                 bool bRecordingHint = mParameters.getRecordingHintValue();
                 bool bStoreMetaDataInFrame = mStoreMetaDataInFrame;
-                ALOGE(" CAM_STREAM_TYPE_PREVIEW :RecordingHint %d StoreMetaInframe %d", bRecordingHint, bStoreMetaDataInFrame);
-                ALOGE("CAM_STREAM_TYPE_PREVIEW ::using GBM");
+                CDBG_HIGH(" CAM_STREAM_TYPE_PREVIEW :RecordingHint %d StoreMetaInframe %d", bRecordingHint, bStoreMetaDataInFrame);
+                CDBG_HIGH("CAM_STREAM_TYPE_PREVIEW ::using GBM");
                 cam_dimension_t dim;
                 int minFPS, maxFPS;
                 QCameraGenericBufferMemory *gbmMemory = NULL;
@@ -1847,8 +1847,8 @@ QCameraMemory *QCamera2HardwareInterface::allocateStreamBuf(
         {
             bool bRecordingHint = mParameters.getRecordingHintValue();
             bool bStoreMetaDataInFrame = mStoreMetaDataInFrame;
-            ALOGE(" CAM_STREAM_TYPE_SNAPSHOT :RecordingHint %d StoreMetaInframe", bRecordingHint, bStoreMetaDataInFrame);
-            ALOGE("CAM_STREAM_TYPE_SNAPSHOT ::using GBM");
+            CDBG_HIGH("CAM_STREAM_TYPE_SNAPSHOT :RecordingHint %d StoreMetaInframe %d", bRecordingHint, bStoreMetaDataInFrame);
+            CDBG_HIGH("CAM_STREAM_TYPE_SNAPSHOT ::using GBM");
             cam_dimension_t dim;
             int minFPS, maxFPS;
             cam_format_t fmt;
@@ -1870,8 +1870,8 @@ QCameraMemory *QCamera2HardwareInterface::allocateStreamBuf(
             //Use uncached allocation by default
             bool bRecordingHint = mParameters.getRecordingHintValue();
             bool bStoreMetaDataInFrame = mStoreMetaDataInFrame;
-            ALOGE(" CAM_STREAM_TYPE_VIDEO :RecordingHint %d StoreMetaInframe %d", bRecordingHint, bStoreMetaDataInFrame);
-            ALOGE("CAM_STREAM_TYPE_VIDEO ::using GBM");
+            CDBG_HIGH("CAM_STREAM_TYPE_VIDEO :RecordingHint %d StoreMetaInframe %d", bRecordingHint, bStoreMetaDataInFrame);
+            CDBG_HIGH("CAM_STREAM_TYPE_VIDEO ::using GBM");
             cam_dimension_t dim;
             int minFPS, maxFPS;
             QCameraGenericBufferMemory *gbmMemory = NULL;
@@ -2182,6 +2182,9 @@ int QCamera2HardwareInterface::startPreview()
     if (mParameters.isZSLMode() && mParameters.getRecordingHintValue() !=true) {
         rc = startChannel(QCAMERA_CH_TYPE_ZSL);
     } else {
+        bool intialRecordingHint = mParameters.getIntialRecordingHint();
+        CDBG_HIGH("%s: getIntialRecordingHint = %d",__func__, intialRecordingHint);
+        mParameters.updateRecordingHintValue(intialRecordingHint);
         rc = startChannel(QCAMERA_CH_TYPE_PREVIEW);
         /*
           CAF needs cancel auto focus to resume after snapshot.
@@ -5261,14 +5264,14 @@ int32_t QCamera2HardwareInterface::addCaptureChannel()
     }
 
     if (!mLongshotEnabled) {
-        rc = addStreamToChannel(pChannel, CAM_STREAM_TYPE_POSTVIEW,
+        /*rc = addStreamToChannel(pChannel, CAM_STREAM_TYPE_POSTVIEW,
                                 NULL, this);
 
         if (rc != NO_ERROR) {
             ALOGE("%s: add postview stream failed, ret = %d", __func__, rc);
             delete pChannel;
             return rc;
-        }
+        }*/
     } else {
         rc = addStreamToChannel(pChannel, CAM_STREAM_TYPE_PREVIEW,
                                 preview_stream_cb_routine, this);

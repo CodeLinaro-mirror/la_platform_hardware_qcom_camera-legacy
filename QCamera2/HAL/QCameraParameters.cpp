@@ -8581,6 +8581,7 @@ int32_t QCameraParameters::getStreamDimension(cam_stream_type_t streamType,
         dim.height = 1;
         break;
     case CAM_STREAM_TYPE_OFFLINE_PROC:
+        getPictureSize(&dim.width, &dim.height);
         break;
     case CAM_STREAM_TYPE_DEFAULT:
     default:
