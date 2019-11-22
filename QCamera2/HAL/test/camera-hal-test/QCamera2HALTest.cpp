@@ -45,12 +45,16 @@
 
 using namespace android;
 
+#define DUMP_MASK_VIDEO    1
+#define DUMP_MASK_SNAPSHOT 2
+
 static hw_module_t * module;
 struct hw_device_t hw_dev;
 struct hw_device_t * hw_device = &hw_dev;
 static void *libptr;
 camera_memory_t * handle;
 
+nsecs_t timestamp_pic = 0;
 int recording_hint = 0;
 int store_meta_data_in_buffer = 0;
 
@@ -447,16 +451,38 @@ void dumpFrameToFile(nsecs_t timestamp, int32_t msg_type, void* base, unsigned i
     return;
 }
 
+void dumpJpegToFile(void *data, size_t size)
+{
+    char buf[64];
+    memset(buf, 0, sizeof(buf));
+
+    snprintf(buf, sizeof(buf), "/data/misc/camera/snapshot_%llu.jpg", timestamp_pic);
+    int file_fd = open(buf, O_RDWR | O_CREAT, 0777);
+    if (file_fd >= 0) {
+        ssize_t written_len = write(file_fd, data, size);
+        fchmod(file_fd, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+        ALOGV("%s: written number of bytes %d\n", __func__, written_len);
+        close(file_fd);
+    } else {
+        ALOGE("%s: Failed to open file for Image dump", __func__);
+    }
+}
+
 /* Internal Helper Functions*/
 void __notify_cb(int32_t msg_type, int32_t ext1, int32_t ext2, void *user)
 {
     ALOGV("%s\n", __FUNCTION__);
-    ALOGV("msg_type %d, ext1 %d ext2 %d \n", msg_type, ext1, ext2);
+    ALOGV("msg_type 0x%x, ext1 %d ext2 %d \n", msg_type, ext1, ext2);
 }
 
 void __data_cb(int32_t msg_type, const camera_memory_t *data,
     unsigned int index, camera_frame_metadata_t *metadata, void *user)
 {
+    int dump_enable = 0;
+    char value[PROPERTY_VALUE_MAX];
+    property_get("persist.camera.dump.enable", value, "0");
+    dump_enable = atoi(value);
+
     ALOGV("%s\n", __FUNCTION__);
     ALOGV("msg_type 0x%x, data %p, metadata %p index %d \n", msg_type,
         (unsigned int *)data, (unsigned int *)metadata, index);
@@ -474,6 +500,12 @@ void __data_cb(int32_t msg_type, const camera_memory_t *data,
 
     if (msg_type & CAMERA_MSG_COMPRESSED_IMAGE) {
         ALOGV("%s:%d: CAMERA_MSG_COMPRESSED_IMAGE", __func__, __LINE__);
+        if (dump_enable & DUMP_MASK_SNAPSHOT) {
+            if(data != NULL){
+                dumpJpegToFile(data->data, data->size);
+            } else
+                ALOGE("%s:%d: data is null", __func__, __LINE__);
+        }
     }
 
     if (msg_type & CAMERA_MSG_POSTVIEW_FRAME) {
@@ -494,13 +526,15 @@ void __data_cb_timestamp(nsecs_t timestamp, int32_t msg_type,
     ALOGV("%s:timestamp %ld msg_type 0x%x, data %p, index %d \n", __func__, (long)timestamp,
         msg_type, (unsigned int *)data, index);
 
+    timestamp_pic = timestamp;
     property_get("persist.camera.dump.enable", value, "0");
     dump_enable = atoi(value);
 
     if (msg_type & CAMERA_MSG_PREVIEW_FRAME) {
-        ALOGV("%s:%d: CAMERA_MSG_PREVIEW_FRAME : recording_hint %d", __func__, __LINE__, recording_hint);
+        ALOGV("%s:%d:CAMERA_MSG_PREVIEW_FRAME recording_hint %d, store_meta_data_in_buffer %d",
+            __func__, __LINE__, recording_hint, store_meta_data_in_buffer);
         if (recording_hint || store_meta_data_in_buffer) {
-            if (dump_enable) {
+            if (dump_enable & DUMP_MASK_VIDEO) {
                 encoder_media_buffer_type *packet =reinterpret_cast< encoder_media_buffer_type *>(data->data);
 	        struct gbm_bo *bo =packet->meta_handle;
                 int fd = gbm_bo_get_fd(bo);
@@ -522,7 +556,7 @@ void __data_cb_timestamp(nsecs_t timestamp, int32_t msg_type,
     }
 
     if (msg_type & CAMERA_MSG_VIDEO_FRAME) {
-        if (dump_enable) {
+        if (dump_enable  & DUMP_MASK_VIDEO) {
             encoder_media_buffer_type *packet =reinterpret_cast< encoder_media_buffer_type *>(data->data);
             struct gbm_bo *bo =packet->meta_handle;
             int fd = gbm_bo_get_fd(bo);
