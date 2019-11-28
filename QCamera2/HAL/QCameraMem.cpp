@@ -1142,7 +1142,7 @@ int QCameraGenericBufferMemory::allocate(uint8_t count, size_t size)
     }
 
     for (int i = mBufferCount; i < new_bufCnt; i ++) {
-        mGbmBuffObject[i] = AllocateGbmBuffer(&mMemInfo[i], mWidth, mHeight, mFormat, mStride);
+        mGbmBuffObject[i] = AllocateGbmBuffer(&mMemInfo[i], mWidth, mHeight, mFormat, mStride, mScanline);
     }
 
     for (int i = 0; i < count; i ++) {
@@ -1271,14 +1271,15 @@ struct gbm_bo * QCameraGenericBufferMemory::AllocateGbmBuffer(
     int width,
     int height,
     int format,
-    int Stride)
+    int Stride,
+    int scanline)
 {
     int  results                = NO_ERROR;
     size_t bo_size                   = 0;
     int ret                         = 0;
 
     struct gbm_bo *pGbmBuffObject = AllocateGbmBufferObj(width,
-                                          height,
+                                          scanline,
                                           format);
     if (NULL != pGbmBuffObject) {
         ret = gbm_perform(GBM_PERFORM_GET_BO_SIZE, pGbmBuffObject, &bo_size);
@@ -1320,6 +1321,10 @@ void QCameraGenericBufferMemory::deallocate()
     for (int i = 0; i < mBufferCount; i ++) {
         mCameraMemory[i]->release(mCameraMemory[i]);
         mCameraMemory[i] = NULL;
+        if(NULL != mGbmBuffObject[i]) {
+            gbm_bo_destroy(mGbmBuffObject[i]);
+            mGbmBuffObject[i] = NULL;
+        }
     }
     dealloc();
     CDBG_HIGH("%s X:", __func__);

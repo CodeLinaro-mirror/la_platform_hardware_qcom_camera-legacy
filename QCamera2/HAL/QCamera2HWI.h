@@ -244,6 +244,7 @@ public:
     static int auto_focus(struct camera_device *);
     static int cancel_auto_focus(struct camera_device *);
     static int take_picture(struct camera_device *);
+    static void release_snapshot_frame(struct camera_device *, const void *opaque);
     int takeLiveSnapshot_internal();
     int takeBackendPic_internal(bool *JpegMemOpt);
     void checkIntPicPending(bool JpegMemOpt);

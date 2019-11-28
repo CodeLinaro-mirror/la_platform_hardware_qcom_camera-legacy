@@ -207,6 +207,8 @@ private:
     bool mMultipleStages;               // multiple stages are present
     uint32_t   m_JpegOutputMemCount;
     QCameraStream *m_reprocStream;
+    camera_memory_t *mJpegMemGBM;
+    QCameraGenericBufferMemory *mGBMMemory;
 
 public:
     cam_dimension_t m_dst_dim;

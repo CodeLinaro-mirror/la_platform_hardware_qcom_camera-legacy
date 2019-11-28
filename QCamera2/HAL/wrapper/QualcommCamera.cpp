@@ -388,6 +388,16 @@ int cancel_picture(struct camera_device * device)
     return rc;
 }
 
+void release_snapshot_frame(struct camera_device * device,
+                const void *opaque)
+{
+    CDBG_HIGH("Q%s: E", __func__);
+    QCamera2HardwareInterface *hardware = util_get_Hal_obj(device);
+    if(hardware != NULL){
+        hardware->release_snapshot_frame(device, opaque);
+    }
+}
+
 int set_parameters(struct camera_device * device, const char *parms)
 
 {

@@ -34,6 +34,7 @@
 #include <stdlib.h>
 #include <utils/Errors.h>
 #include <utils/Trace.h>
+#include <sys/mman.h>
 
 #include "QCamera2HWI.h"
 #include "QCameraPostProc.h"
@@ -84,7 +85,9 @@ QCameraPostProcessor::QCameraPostProcessor(QCamera2HardwareInterface *cam_ctrl)
       mNewJpegSessionNeeded(true),
       mMultipleStages(false),
       m_JpegOutputMemCount(0),
-      m_reprocStream(NULL)
+      m_reprocStream(NULL),
+      mJpegMemGBM(NULL),
+      mGBMMemory(NULL)
 {
     memset(&mJpegHandle, 0, sizeof(mJpegHandle));
     memset(&m_pJpegOutputMem, 0, sizeof(m_pJpegOutputMem));
@@ -103,6 +106,10 @@ QCameraPostProcessor::QCameraPostProcessor(QCamera2HardwareInterface *cam_ctrl)
 QCameraPostProcessor::~QCameraPostProcessor()
 {
     FREE_JPEG_OUTPUT_BUFFER(m_pJpegOutputMem,m_JpegOutputMemCount);
+    if (NULL != mGBMMemory) {
+        delete mGBMMemory;
+        mGBMMemory = NULL;
+    }
     if (NULL != m_DataMem) {
         m_DataMem->release(m_DataMem);
         m_DataMem = NULL;
@@ -807,6 +814,10 @@ int32_t QCameraPostProcessor::processJpegEvt(qcamera_jpeg_evt_payload_t *evt)
     int32_t rc = NO_ERROR;
     camera_memory_t *jpeg_mem = NULL;
     omx_jpeg_ouput_buf_t *jpeg_out = NULL;
+    void* base = NULL;
+    cam_dimension_t dim;
+    int minFPS, maxFPS;
+    cam_format_t fmt;
 
     if (mUseSaveProc && m_parent->isLongshotEnabled()) {
         qcamera_jpeg_evt_payload_t *saveData = ( qcamera_jpeg_evt_payload_t * ) malloc(sizeof(qcamera_jpeg_evt_payload_t));
@@ -899,18 +910,51 @@ int32_t QCameraPostProcessor::processJpegEvt(qcamera_jpeg_evt_payload_t *evt)
                 jpeg_mem = (camera_memory_t *)jpeg_out->mem_hdl;
             }
         }
+        //TODO use ION buffers for internal buffers and use gbm buffers only for app
+        m_parent->mParameters.getStreamDimension(CAM_STREAM_TYPE_SNAPSHOT, dim);
+        m_parent->mParameters.getPreviewFpsRange(&minFPS, &maxFPS);
+        rc = m_parent->mParameters.getStreamFormat(CAM_STREAM_TYPE_SNAPSHOT, fmt);
+        CDBG_HIGH("%s,%d:dim width %d, height %d, maxFPS=%d,fmt=%d",__func__, __LINE__,
+                dim.width, dim.height, maxFPS, fmt);
 
+        mGBMMemory = new QCameraGenericBufferMemory(m_parent->mGetMemory, m_parent->mCallbackCookie);
+        if (mGBMMemory) {
+            mGBMMemory->setStreaminfo(dim.width, dim.height, dim.width, dim.height,
+                        fmt, maxFPS, FALSE, FALSE);
+        }
+        rc = mGBMMemory->allocate(1, evt->out_data.buf_filled_len);
+        if (rc < 0) {
+            ALOGE("%s,error in allocating GBM for JPEG, rc=%d",__func__, rc);
+            delete mGBMMemory;
+            goto end;
+        }
+        //TODO try to use GBM buffer directly inplace of malloc.
+
+        base = (uint8_t*)mmap(0, evt->out_data.buf_filled_len, PROT_READ | PROT_WRITE,
+                    MAP_SHARED, mGBMMemory->getFd(0), 0);
+        if (base != NULL){
+            memset(base, 0, evt->out_data.buf_filled_len);
+            jpeg_out  = (omx_jpeg_ouput_buf_t*) evt->out_data.buf_vaddr;
+            if (jpeg_out != NULL) {
+                mJpegMemGBM = (camera_memory_t *)jpeg_out->mem_hdl;
+                if (mJpegMemGBM != NULL) {
+                    memcpy(base, mJpegMemGBM->data, evt->out_data.buf_filled_len);
+                }
+            }
+        }
+        mJpegMemGBM = mGBMMemory->getMemory(0, FALSE);
         CDBG_HIGH("%s : Calling upperlayer callback to store JPEG image", __func__);
         qcamera_release_data_t release_data;
         memset(&release_data, 0, sizeof(qcamera_release_data_t));
-        release_data.data = jpeg_mem;
+        release_data.data = mJpegMemGBM;
         CDBG_HIGH("[KPI Perf] %s: PROFILE_JPEG_CB ",__func__);
         rc = sendDataNotify(CAMERA_MSG_COMPRESSED_IMAGE,
-                            jpeg_mem,
+                            mJpegMemGBM,
                             0,
                             NULL,
                             &release_data);
-
+        rc = munmap(base, evt->out_data.buf_filled_len);
+        CDBG_HIGH("%s: munmap rc=%d ",__func__, rc);
 end:
         if (rc != NO_ERROR) {
             // send error msg to upper layer
@@ -954,7 +998,6 @@ end:
     // wait up data proc thread to do next job,
     // if previous request is blocked due to ongoing jpeg job
     m_dataProcTh.sendCmd(CAMERA_CMD_TYPE_DO_NEXT_JOB, FALSE, FALSE);
-
     return rc;
 }
 
@@ -2617,7 +2660,7 @@ int32_t QCameraPostProcessor::getJpegPaddingReq(cam_padding_info_t &padding_info
 {
     // TODO: hardcode for now, needs to query from mm-jpeg-interface
     padding_info.width_padding  = CAM_PAD_NONE;
-    padding_info.height_padding  = CAM_PAD_TO_16;
+    padding_info.height_padding  = CAM_PAD_TO_64;
     padding_info.plane_padding  = CAM_PAD_TO_WORD;
     return NO_ERROR;
 }

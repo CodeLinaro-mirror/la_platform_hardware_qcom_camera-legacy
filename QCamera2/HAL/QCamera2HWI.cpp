@@ -95,6 +95,7 @@ camera_device_ops_t QCamera2HardwareInterface::mCameraOps = {
 
     take_picture:               QCamera2HardwareInterface::take_picture,
     cancel_picture:             QCamera2HardwareInterface::cancel_picture,
+    release_snapshot_frame:     QCamera2HardwareInterface::release_snapshot_frame,
 
     set_parameters:             QCamera2HardwareInterface::set_parameters,
     get_parameters:             QCamera2HardwareInterface::get_parameters,
@@ -757,6 +758,31 @@ int QCamera2HardwareInterface::cancel_picture(struct camera_device *device)
     hw->unlockAPI();
     CDBG_HIGH("[KPI Perf] %s: X", __func__);
     return ret;
+}
+
+/*===========================================================================
+ * FUNCTION   : release_snapshot_frame
+ *
+ * DESCRIPTION: return snapshot frame back
+ *
+ * PARAMETERS :
+ *   @device  : ptr to camera device struct
+ *   @opaque  : ptr to frame to be returned
+ *
+ * RETURN     : none
+ *==========================================================================*/
+void QCamera2HardwareInterface::release_snapshot_frame(
+            struct camera_device *device, const void *opaque)
+{
+    ALOGV("%s:%d:opaque=0x%x", __func__,__LINE__,opaque);
+    if(NULL != opaque){
+        camera_memory_t * memory = (camera_memory_t * )opaque;
+        struct gbm_bo *bo = (struct gbm_bo *)memory->handle;
+        ALOGV("%s:%d:bo=0x%x", __func__,__LINE__,bo);
+        memory->release(memory);
+        if(NULL != bo)
+            gbm_bo_destroy(bo);
+    }
 }
 
 /*===========================================================================
@@ -6736,7 +6762,7 @@ bool QCamera2HardwareInterface::needReprocess()
 
     CDBG_HIGH("%s: needReprocess %s", __func__, needReprocess ? "true" : "false");
     pthread_mutex_unlock(&m_parm_lock);
-    return needReprocess;
+    return false;//TODO return proper needReprocess when C2D is enabled
 }
 
 /*===========================================================================

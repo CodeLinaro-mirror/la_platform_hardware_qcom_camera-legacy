@@ -87,6 +87,9 @@ namespace android {
 
   int cancel_picture(struct camera_device *);
 
+  void release_snapshot_frame(struct camera_device * device,
+                  const void *opaque);
+
   int set_parameters(struct camera_device *, const char *parms);
 
   char* get_parameters(struct camera_device *);

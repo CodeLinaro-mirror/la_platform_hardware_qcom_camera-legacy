@@ -76,6 +76,7 @@ int (*hal_msg_type_enabled)(struct camera_device *, int32_t msg_type);
 int (*hal_preview_enabled)(struct camera_device *);
 int (*hal_store_meta_data_in_buffers)(struct camera_device *, int enable);
 int (*hal_release_preview_frame)(struct camera_device *, const void *opaque);
+int (*hal_release_snapshot_frame)(struct camera_device *, const void *opaque);
 int (*hal_start_recording)(struct camera_device *);
 int (*hal_stop_recording)(struct camera_device *);
 int (*hal_recording_enabled)(struct camera_device *);
@@ -124,6 +125,7 @@ int HAL_init()
     *(void **)&(hal_store_meta_data_in_buffers) = dlsym(libptr,
         "store_meta_data_in_buffers");
     *(void **)&(hal_release_preview_frame) = dlsym(libptr,"release_preview_frame");
+    *(void **)&(hal_release_snapshot_frame) = dlsym(libptr,"release_snapshot_frame");
     *(void **)&(hal_start_recording) = dlsym(libptr, "start_recording");
     *(void **)&(hal_stop_recording) = dlsym(libptr, "stop_recording");
     *(void **)&(hal_recording_enabled) = dlsym(libptr, "recording_enabled");
@@ -143,7 +145,7 @@ int HAL_init()
         || !hal_set_CallBacks || !hal_set_preview_window || !hal_enable_msg_type
         || !hal_disable_msg_type || !hal_msg_type_enabled
         || !hal_preview_enabled || !hal_store_meta_data_in_buffers
-        || !hal_release_preview_frame
+        || !hal_release_preview_frame || !hal_release_snapshot_frame
         || !hal_start_recording || !hal_stop_recording || !hal_recording_enabled
         || !hal_release_recording_frame || !hal_auto_focus
         || !hal_cancel_auto_focus || !hal_take_picture || !hal_cancel_picture
@@ -276,6 +278,15 @@ int release_preview_frame(const void *opaque)
 {
     ALOGV("E %s \n", __func__);
     int ret = hal_release_preview_frame((struct camera_device *)hw_device,
+        opaque);
+    ALOGV("X %s ret= %d\n", __func__, ret);
+    return ret;
+}
+
+int release_snapshot_frame(const void *opaque)
+{
+    ALOGV("E %s \n", __func__);
+    int ret = hal_release_snapshot_frame((struct camera_device *)hw_device,
         opaque);
     ALOGV("X %s ret= %d\n", __func__, ret);
     return ret;
@@ -428,7 +439,7 @@ void dumpFrameToFile(nsecs_t timestamp, int32_t msg_type, void* base, unsigned i
         file_fd = open(name, O_RDWR | O_CREAT, 0777);
         if (file_fd <= 0) {
             ALOGE("%s: cannot open file %s \n", __func__, name);
-		return;
+            return;
         }
         for(uint32_t i = 0; i < num_planes; i++){
             uint32_t index = 0;
@@ -454,9 +465,9 @@ void dumpFrameToFile(nsecs_t timestamp, int32_t msg_type, void* base, unsigned i
 void dumpJpegToFile(void *data, size_t size)
 {
     char buf[64];
+    static int idx=0;
     memset(buf, 0, sizeof(buf));
-
-    snprintf(buf, sizeof(buf), "/data/misc/camera/snapshot_%llu.jpg", timestamp_pic);
+    snprintf(buf, sizeof(buf), "/data/misc/camera/snapshot_%llu_%d.jpg", timestamp_pic,idx++);
     int file_fd = open(buf, O_RDWR | O_CREAT, 0777);
     if (file_fd >= 0) {
         ssize_t written_len = write(file_fd, data, size);
@@ -478,7 +489,7 @@ void __notify_cb(int32_t msg_type, int32_t ext1, int32_t ext2, void *user)
 void __data_cb(int32_t msg_type, const camera_memory_t *data,
     unsigned int index, camera_frame_metadata_t *metadata, void *user)
 {
-    int dump_enable = 0;
+    int rc, dump_enable = 0;
     char value[PROPERTY_VALUE_MAX];
     property_get("persist.camera.dump.enable", value, "0");
     dump_enable = atoi(value);
@@ -502,7 +513,19 @@ void __data_cb(int32_t msg_type, const camera_memory_t *data,
         ALOGV("%s:%d: CAMERA_MSG_COMPRESSED_IMAGE", __func__, __LINE__);
         if (dump_enable & DUMP_MASK_SNAPSHOT) {
             if(data != NULL){
-                dumpJpegToFile(data->data, data->size);
+                struct gbm_bo *bo =reinterpret_cast< struct gbm_bo *>(data->handle);
+                if(bo != NULL) {
+                    int fd = gbm_bo_get_fd(bo);
+                    ALOGV("%s:%d:CAMERA_MSG_COMPRESSED_IMAGE fd = %d, size=%d,W=%d, H=%d, al_W=%d, al_H=%d, format=%d", __func__,
+                        __LINE__, fd, bo->size, bo->width, bo->height, bo->aligned_width, bo->aligned_height, bo->format);
+                    void* base = (uint8_t*)mmap(0, data->size, PROT_READ | PROT_WRITE, MAP_SHARED, fd,0);
+                    dumpJpegToFile(base, data->size);
+                    rc = munmap(base, data->size);
+                    release_snapshot_frame(data);
+                    if(rc)
+                        ALOGE("%s:%d: munmap failed rc=%d", __func__, __LINE__, rc);
+                } else
+                    ALOGE("%s:%d: bo is null", __func__, __LINE__);
             } else
                 ALOGE("%s:%d: data is null", __func__, __LINE__);
         }
@@ -536,12 +559,13 @@ void __data_cb_timestamp(nsecs_t timestamp, int32_t msg_type,
         if (recording_hint || store_meta_data_in_buffer) {
             if (dump_enable & DUMP_MASK_VIDEO) {
                 encoder_media_buffer_type *packet =reinterpret_cast< encoder_media_buffer_type *>(data->data);
-	        struct gbm_bo *bo =packet->meta_handle;
+                struct gbm_bo *bo =packet->meta_handle;
                 int fd = gbm_bo_get_fd(bo);
                 ALOGV("%s:%d:CAMERA_MSG_PREVIEW_FRAME fd = %d, size=%d,W=%d, H=%d, al_W=%d, al_H=%d, format=%d", __func__,
                     __LINE__, fd, bo->size, bo->width, bo->height, bo->aligned_width, bo->aligned_height, bo->format);
                 void* base = (uint8_t*)mmap(0, bo->width*bo->aligned_height*3/2, PROT_READ | PROT_WRITE, MAP_SHARED, fd,0);
                 dumpFrameToFile(timestamp, msg_type, base, index, bo);
+                munmap(base, bo->width*bo->aligned_height*3/2);
             }
             release_preview_frame(data->data);
         }
@@ -564,6 +588,7 @@ void __data_cb_timestamp(nsecs_t timestamp, int32_t msg_type,
                 __LINE__, fd, bo->size, bo->width, bo->height, bo->aligned_width, bo->aligned_height, bo->format);
             void* base = (uint8_t*)mmap(0, bo->width*bo->aligned_height*3/2, PROT_READ | PROT_WRITE, MAP_SHARED, fd,0);
             dumpFrameToFile(timestamp, msg_type, base, index, bo);
+            munmap(base, bo->width*bo->aligned_height*3/2);
         }
         release_recording_frame(data->data);
     }
@@ -574,7 +599,7 @@ static void __put_memory(camera_memory_t *data)
     ALOGV("E %s data :%p \n", __FUNCTION__, (unsigned int *)data);
     if (!data)
         return;
-    //free(data->data);
+    munmap(data->data, data->size);
     free(data);
     data = NULL;
     ALOGV("X %s\n", __FUNCTION__);
@@ -609,7 +634,7 @@ camera_memory_t* __get_memory(int fd, size_t buf_size, uint32_t num_bufs,
         ALOGV("pagesize: %d\n", (int)pagesize);
         buf_size = ((buf_size + pagesize - 1) & ~(pagesize - 1));
         ALOGV("new buf_size: %d caling mapfd\n", buf_size);
-        handle->data = mapfd(dup(fd), buf_size);
+        handle->data = mapfd(fd, buf_size);
         ALOGV("after mapfd: %p\n", (int *)handle->data);
         handle->release = __put_memory;
     }

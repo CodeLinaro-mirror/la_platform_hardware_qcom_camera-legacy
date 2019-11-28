@@ -245,7 +245,7 @@ public:
     void setStreaminfo(int width, int height, int stride, int scanline, int format, int maxFPS,
       bool recordingHint, bool StoreMetaInFrame);
     struct gbm_bo* AllocateGbmBufferObj(int width, int height,int format);
-    struct gbm_bo *AllocateGbmBuffer(QCameraMemInfo *mMemInfo, int mWidth, int mHeight,int mFormat, int mStride);
+    struct gbm_bo *AllocateGbmBuffer(QCameraMemInfo *mMemInfo, int mWidth, int mHeight,int mFormat, int mStride, int mScanline);
     void FreeGbmBufferObj(struct gbm_bo *m_pGbmBuffObject);
     int getMetabufferCount();
 

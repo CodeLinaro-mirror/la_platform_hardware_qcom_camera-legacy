@@ -2559,7 +2559,8 @@ void * QCameraCbNotifier::cbNotifyRoutine(void * data)
                               pme->mParent->mParameters.getIntialRecordingHint());
                         if (!(cb->msg_type == CAMERA_MSG_PREVIEW_FRAME &&
                             !pme->mParent->m_stateMachine.isPreviewRunning())
-                            && !(pme->mParent->mParameters.getIntialRecordingHint())) {
+                            && !(pme->mParent->mParameters.getIntialRecordingHint())
+                            && !(cb->msg_type == CAMERA_MSG_COMPRESSED_IMAGE)) {
                                 ALOGE("%s: calling release_cb", __func__);
                                 cb->release_cb(cb->user_data, cb->cookie, cbStatus);
                             }
