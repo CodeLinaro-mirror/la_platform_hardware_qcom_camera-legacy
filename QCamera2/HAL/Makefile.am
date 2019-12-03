@@ -14,6 +14,7 @@ libqcamera2_la_CPPFLAGS = \
         -I$(WORKSPACE)/display/display-hal/libqdutils \
         -I$(WORKSPACE)/display/display-hal/libqservice \
         -I$(WORKSPACE)/hardware/qcom/media/libstagefrighthw \
+        -I$(WORKSPACE)/frameworks/libcamera_client/include \
         -I$(WORKSPACE)/system/media/camera/include \
         -I$(WORKSPACE)/system/core/include \
         -I$(curr_path)/../../mm-image-codec/qexif \
@@ -30,6 +31,10 @@ libqcamera2_la_CPPFLAGS += -include stdint.h
 libqcamera2_la_CPPFLAGS += -include sys/ioctl.h
 libqcamera2_la_CPPFLAGS += -include cutils/trace.h
 libqcamera2_la_CPPFLAGS += -include sys/stat.h
+if TARGET_USES_LIBGBM
+libqcamera2_la_CPPFLAGS += -DUSE_GBM
+endif
+
 
 libqcamera2_la_SOURCES = \
         QCamera2Factory.cpp \

@@ -55,6 +55,12 @@ AC_ARG_WITH([glib],
         AC_HELP_STRING([--with-glib],
         [enable glib, Build against glib. Use this when building for HLOS systems which use glib]))
 
+AC_ARG_ENABLE([targets-use-libgbm],
+        AC_HELP_STRING([--enable-targets-use-libgbm],
+                [Enable conditional compile for target targets_use_libgbm [default=no]]),
+        [targets_use_libgbm="${enableval}"])
+
+
 if (test "x${with_glib}" = "xyes"); then
         PKG_CHECK_MODULES(GTHREAD, gthread-2.0 >= 2.16, dummy=yes,
                                 AC_MSG_ERROR(GThread >= 2.16 is required))
@@ -81,6 +87,7 @@ CPPFLAGS="${CPPFLAGS} -D_LE_CAMERA_"
 CPPFLAGS="${CPPFLAGS} -DUNIX_PATH_MAX=108"
 CPPFLAGS="${CPPFLAGS} -Dstrlcpy=g_strlcpy"
 CPPFLAGS="${CPPFLAGS} -Dstrlcat=g_strlcat"
+CPPFLAGS="${CPPFLAGS} -DUSE_GBM"
 KERNEL_VER=$(PREFERRED_VERSION_linux-msm)
 
 AM_CONDITIONAL(USE_GLIB, test "x${with_glib}" = "xyes")
@@ -98,6 +105,7 @@ AM_CONDITIONAL([TARGET_SUPPORTS_DUAL_JPEG], [test "x$TARGET_SUPPORTS_DUAL_JPEG" 
 AM_CONDITIONAL([JPEG_USE_PIPELINE], [test "x$JPEG_USE_PIPELINE" = "xtrue"])
 AM_CONDITIONAL([USE_BIONIC_HEADER], [test "x$USE_BIONIC_HEADER" = "xtrue"])
 AM_CONDITIONAL([TARGET_USES_AOSP], [test "x$TARGET_USES_AOSP" = "xtrue"])
+AM_CONDITIONAL([TARGET_USES_LIBGBM], [test "x$targets_use_libgbm" = "xyes"])
 
 AC_OUTPUT([ \
   Makefile \

@@ -35,7 +35,9 @@
 #include <utils/Log.h>
 #include <string.h>
 #include <stdlib.h>
+#ifndef USE_GBM
 #include <gralloc_priv.h>
+#endif
 #include <sys/sysinfo.h>
 #include "QCamera2HWI.h"
 #include "QCameraParameters.h"
@@ -209,6 +211,7 @@ const char QCameraParameters::PIXEL_FORMAT_YUV420SP_ADRENO[] = "yuv420sp-adreno"
 const char QCameraParameters::PIXEL_FORMAT_YV12[] = "yuv420p";
 const char QCameraParameters::PIXEL_FORMAT_NV12[] = "nv12";
 const char QCameraParameters::QC_PIXEL_FORMAT_NV12_VENUS[] = "nv12-venus";
+const char QCameraParameters::QC_PIXEL_FORMAT_NV21_VENUS[] = "nv21-venus";
 
 // Values for raw image formats
 const char QCameraParameters::QC_PIXEL_FORMAT_YUV_RAW_8BIT_YUYV[] = "yuv-raw8-yuyv";
@@ -453,6 +456,31 @@ const QCameraParameters::QCameraMap<cam_format_t>
     {PIXEL_FORMAT_YV12,            CAM_FORMAT_YUV_420_YV12},
     {PIXEL_FORMAT_NV12,            CAM_FORMAT_YUV_420_NV12},
     {QC_PIXEL_FORMAT_NV12_VENUS,   CAM_FORMAT_YUV_420_NV12_VENUS},
+    {QC_PIXEL_FORMAT_NV21_VENUS,   CAM_FORMAT_YUV_420_NV21_VENUS},
+    {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_8GBRG,       CAM_FORMAT_BAYER_MIPI_RAW_8BPP_GBRG},
+    {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_8GRBG,       CAM_FORMAT_BAYER_MIPI_RAW_8BPP_GRBG},
+    {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_8RGGB,       CAM_FORMAT_BAYER_MIPI_RAW_8BPP_RGGB},
+    {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_8BGGR,       CAM_FORMAT_BAYER_MIPI_RAW_8BPP_BGGR},
+    {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_10GBRG,      CAM_FORMAT_BAYER_MIPI_RAW_10BPP_GBRG},
+    {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_10GRBG,      CAM_FORMAT_BAYER_MIPI_RAW_10BPP_GRBG},
+    {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_10RGGB,      CAM_FORMAT_BAYER_MIPI_RAW_10BPP_RGGB},
+    {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_10BGGR,      CAM_FORMAT_BAYER_MIPI_RAW_10BPP_BGGR},
+    {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_12GBRG,      CAM_FORMAT_BAYER_MIPI_RAW_12BPP_GBRG},
+    {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_12GRBG,      CAM_FORMAT_BAYER_MIPI_RAW_12BPP_GRBG},
+    {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_12RGGB,      CAM_FORMAT_BAYER_MIPI_RAW_12BPP_RGGB},
+    {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_12BGGR,      CAM_FORMAT_BAYER_MIPI_RAW_12BPP_BGGR},
+    {PIXEL_FORMAT_BAYER_RGGB,      CAM_FORMAT_BAYER_MIPI_RAW_10BPP_GBRG},
+};
+
+const QCameraParameters::QCameraMap<cam_format_t>
+        QCameraParameters::VIDEO_FORMATS_MAP[] = {
+    {PIXEL_FORMAT_YUV420SP,        CAM_FORMAT_YUV_420_NV21},
+    {PIXEL_FORMAT_YUV420P,         CAM_FORMAT_YUV_420_YV12},
+    {PIXEL_FORMAT_YUV420SP_ADRENO, CAM_FORMAT_YUV_420_NV21_ADRENO},
+    {PIXEL_FORMAT_YV12,            CAM_FORMAT_YUV_420_YV12},
+    {PIXEL_FORMAT_NV12,            CAM_FORMAT_YUV_420_NV12},
+    {QC_PIXEL_FORMAT_NV12_VENUS,   CAM_FORMAT_YUV_420_NV12_VENUS},
+    {QC_PIXEL_FORMAT_NV21_VENUS,   CAM_FORMAT_YUV_420_NV21_VENUS},
     {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_8GBRG,       CAM_FORMAT_BAYER_MIPI_RAW_8BPP_GBRG},
     {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_8GRBG,       CAM_FORMAT_BAYER_MIPI_RAW_8BPP_GRBG},
     {QC_PIXEL_FORMAT_BAYER_MIPI_RAW_8RGGB,       CAM_FORMAT_BAYER_MIPI_RAW_8BPP_RGGB},
@@ -781,7 +809,8 @@ QCameraParameters::QCameraParameters()
       m_nFaceProcMask(0),
       m_bDebugFps(false),
       mFocusMode(CAM_FOCUS_MODE_MAX),
-      mPreviewFormat(CAM_FORMAT_YUV_420_NV21),
+      mPreviewFormat(CAM_FORMAT_YUV_420_NV21_VENUS),
+      mVideoFormat(CAM_FORMAT_YUV_420_NV21_VENUS),
       mPictureFormat(CAM_FORMAT_JPEG),
       m_bNeedRestart(false),
       m_bNoDisplayMode(false),
@@ -884,7 +913,8 @@ QCameraParameters::QCameraParameters(const String8 &params)
     m_nFaceProcMask(0),
     m_bDebugFps(false),
     mFocusMode(CAM_FOCUS_MODE_MAX),
-    mPreviewFormat(CAM_FORMAT_YUV_420_NV21),
+    mPreviewFormat(CAM_FORMAT_YUV_420_NV21_VENUS),
+    mVideoFormat(CAM_FORMAT_YUV_420_NV21_VENUS),
     mPictureFormat(CAM_FORMAT_JPEG),
     m_bNeedRestart(false),
     m_bNoDisplayMode(false),
@@ -1694,6 +1724,34 @@ int32_t QCameraParameters::setPreviewFormat(const QCameraParameters& params)
         return NO_ERROR;
     }
     ALOGE("Invalid preview format value: %s", (str == NULL) ? "NULL" : str);
+    return BAD_VALUE;
+}
+
+/*===========================================================================
+ * FUNCTION   : setVideoFormat
+ *
+ * DESCRIPTION: set video format from user setting
+ *
+ * PARAMETERS :
+ *   @params  : user setting parameters
+ *
+ * RETURN     : int32_t type of status
+ *              NO_ERROR  -- success
+ *              none-zero failure code
+ *==========================================================================*/
+int32_t QCameraParameters::setVideoFormat(const QCameraParameters& params)
+{
+    const char *str = params.get(KEY_VIDEO_FRAME_FORMAT);
+    int32_t videoFormat = lookupAttr(VIDEO_FORMATS_MAP,
+            PARAM_MAP_SIZE(VIDEO_FORMATS_MAP), str);
+    if (videoFormat != NAME_NOT_FOUND) {
+        mVideoFormat = (cam_format_t)videoFormat;
+
+        set(KEY_VIDEO_FRAME_FORMAT, str);
+        CDBG("%s: format %d\n", __func__, mVideoFormat);
+        return NO_ERROR;
+    }
+    ALOGE("Invalid video format value: %s", (str == NULL) ? "NULL" : str);
     return BAD_VALUE;
 }
 
@@ -4413,6 +4471,7 @@ int32_t QCameraParameters::updateParameters(QCameraParameters& params,
     if ((rc = setVideoSize(params)))                    final_rc = rc;
     if ((rc = setPictureSize(params)))                  final_rc = rc;
     if ((rc = setPreviewFormat(params)))                final_rc = rc;
+    if ((rc = setVideoFormat(params)))                  final_rc = rc;
     if ((rc = setPictureFormat(params)))                final_rc = rc;
     if ((rc = setJpegQuality(params)))                  final_rc = rc;
     if ((rc = setOrientation(params)))                  final_rc = rc;
@@ -8362,7 +8421,7 @@ int32_t QCameraParameters::getStreamFormat(cam_stream_type_t streamType,
         }
         break;
     case CAM_STREAM_TYPE_VIDEO:
-        format = CAM_FORMAT_YUV_420_NV12;
+        format = mVideoFormat;
         break;
     case CAM_STREAM_TYPE_RAW:
         if (mPictureFormat >= CAM_FORMAT_YUV_RAW_8BIT_YUYV) {
@@ -8544,8 +8603,9 @@ int32_t QCameraParameters::getStreamDimension(cam_stream_type_t streamType,
  *==========================================================================*/
 int QCameraParameters::getPreviewHalPixelFormat() const
 {
-    int32_t halPixelFormat;
+    int32_t halPixelFormat = mPreviewFormat;
 
+#ifndef USE_GBM
     switch (mPreviewFormat) {
     case CAM_FORMAT_YUV_420_NV12:
         halPixelFormat = HAL_PIXEL_FORMAT_YCbCr_420_SP;
@@ -8562,13 +8622,61 @@ int QCameraParameters::getPreviewHalPixelFormat() const
     case CAM_FORMAT_YUV_420_NV12_VENUS:
         halPixelFormat = HAL_PIXEL_FORMAT_YCbCr_420_SP_VENUS;
         break;
+    case CAM_FORMAT_YUV_420_NV21_VENUS:
+        halPixelFormat = HAL_PIXEL_FORMAT_YCrCb_420_SP_VENUS;
+        break;
     case CAM_FORMAT_YUV_422_NV16:
     case CAM_FORMAT_YUV_422_NV61:
     default:
         halPixelFormat = HAL_PIXEL_FORMAT_YCrCb_420_SP;
         break;
     }
-    CDBG_HIGH("%s: format %d\n", __func__, halPixelFormat);
+#endif
+    CDBG_HIGH("%s: mPreviewFormat %d  format %d\n", __func__, mPreviewFormat,  halPixelFormat);
+    return halPixelFormat;
+}
+
+/*===========================================================================
+ * FUNCTION   : getVideoHalPixelFormat
+ *
+ * DESCRIPTION: get video HAL pixel format
+ *
+ * PARAMETERS : none
+ *
+ * RETURN     : HAL pixel format
+ *==========================================================================*/
+int QCameraParameters::getVideoHalPixelFormat() const
+{
+    int32_t halPixelFormat = mVideoFormat;;
+
+#ifndef USE_GBM
+    switch (mVideoFormat) {
+    case CAM_FORMAT_YUV_420_NV12:
+        halPixelFormat = HAL_PIXEL_FORMAT_YCbCr_420_SP;
+        break;
+    case CAM_FORMAT_YUV_420_NV21:
+        halPixelFormat = HAL_PIXEL_FORMAT_YCrCb_420_SP;
+        break;
+    case CAM_FORMAT_YUV_420_NV21_ADRENO:
+        halPixelFormat = HAL_PIXEL_FORMAT_YCrCb_420_SP_ADRENO;
+        break;
+    case CAM_FORMAT_YUV_420_YV12:
+        halPixelFormat = HAL_PIXEL_FORMAT_YV12;
+        break;
+    case CAM_FORMAT_YUV_420_NV12_VENUS:
+        halPixelFormat = HAL_PIXEL_FORMAT_YCbCr_420_SP_VENUS;
+        break;
+    case CAM_FORMAT_YUV_420_NV21_VENUS:
+        halPixelFormat = HAL_PIXEL_FORMAT_YCrCb_420_SP_VENUS;
+        break;
+    case CAM_FORMAT_YUV_422_NV16:
+    case CAM_FORMAT_YUV_422_NV61:
+    default:
+        halPixelFormat = HAL_PIXEL_FORMAT_YCrCb_420_SP;
+        break;
+    }
+#endif
+    CDBG_HIGH("%s: mVideoFormat %d  format %d\n", __func__, mVideoFormat,  halPixelFormat);
     return halPixelFormat;
 }
 
