@@ -1429,10 +1429,12 @@ mm_jpeg_color_format QCameraPostProcessor::getColorfmtFromImgFmt(cam_format_t im
 {
     switch (img_fmt) {
     case CAM_FORMAT_YUV_420_NV21:
+    case CAM_FORMAT_YUV_420_NV21_VENUS:
         return MM_JPEG_COLOR_FORMAT_YCRCBLP_H2V2;
     case CAM_FORMAT_YUV_420_NV21_ADRENO:
         return MM_JPEG_COLOR_FORMAT_YCRCBLP_H2V2;
     case CAM_FORMAT_YUV_420_NV12:
+    case CAM_FORMAT_YUV_420_NV12_VENUS:
         return MM_JPEG_COLOR_FORMAT_YCBCRLP_H2V2;
     case CAM_FORMAT_YUV_420_YV12:
         return MM_JPEG_COLOR_FORMAT_YCBCRLP_H2V2;
