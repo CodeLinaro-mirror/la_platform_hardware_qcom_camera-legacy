@@ -815,9 +815,7 @@ int32_t QCameraPostProcessor::processJpegEvt(qcamera_jpeg_evt_payload_t *evt)
     camera_memory_t *jpeg_mem = NULL;
     omx_jpeg_ouput_buf_t *jpeg_out = NULL;
     void* base = NULL;
-    cam_dimension_t dim;
     int minFPS, maxFPS;
-    cam_format_t fmt;
 
     if (mUseSaveProc && m_parent->isLongshotEnabled()) {
         qcamera_jpeg_evt_payload_t *saveData = ( qcamera_jpeg_evt_payload_t * ) malloc(sizeof(qcamera_jpeg_evt_payload_t));
@@ -911,16 +909,13 @@ int32_t QCameraPostProcessor::processJpegEvt(qcamera_jpeg_evt_payload_t *evt)
             }
         }
         //TODO use ION buffers for internal buffers and use gbm buffers only for app
-        m_parent->mParameters.getStreamDimension(CAM_STREAM_TYPE_SNAPSHOT, dim);
         m_parent->mParameters.getPreviewFpsRange(&minFPS, &maxFPS);
-        rc = m_parent->mParameters.getStreamFormat(CAM_STREAM_TYPE_SNAPSHOT, fmt);
-        CDBG_HIGH("%s,%d:dim width %d, height %d, maxFPS=%d,fmt=%d",__func__, __LINE__,
-                dim.width, dim.height, maxFPS, fmt);
+        CDBG_HIGH("%s,%d:maxFPS=%d",__func__, __LINE__, maxFPS);
 
         mGBMMemory = new QCameraGenericBufferMemory(m_parent->mGetMemory, m_parent->mCallbackCookie);
         if (mGBMMemory) {
-            mGBMMemory->setStreaminfo(dim.width, dim.height, dim.width, dim.height,
-                        fmt, maxFPS, FALSE, FALSE);
+            mGBMMemory->setStreaminfo(evt->out_data.buf_filled_len, 1, evt->out_data.buf_filled_len,
+                    1, CAM_FORMAT_JPEG, maxFPS, FALSE, FALSE);
         }
         rc = mGBMMemory->allocate(1, evt->out_data.buf_filled_len);
         if (rc < 0) {
