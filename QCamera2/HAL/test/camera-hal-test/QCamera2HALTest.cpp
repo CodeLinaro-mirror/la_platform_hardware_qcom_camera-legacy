@@ -778,7 +778,14 @@ int main(int argc, char *argv[])
       store_meta_data_in_buffers(1);
       printf("recording-hint [TRUE]\n");
       printf("store-meta-data-in-buffers [TRUE]\n");
-    } else if (use_case_single_encoding || use_case_single_encoding_snapshot){
+    } else if (use_case_single_encoding){
+      camera_paramters.set("store-meta-data-in-buffers", "true");
+      store_meta_data_in_buffers(1);
+      printf("store-meta-data-in-buffers [TRUE]\n");
+      printf("recording-hint [FALSE]\n");
+      store_meta_data_in_buffer = 1;
+    } else if (use_case_single_encoding_snapshot){
+      camera_paramters.set("zsl", "on");
       camera_paramters.set("store-meta-data-in-buffers", "true");
       store_meta_data_in_buffers(1);
       printf("store-meta-data-in-buffers [TRUE]\n");
