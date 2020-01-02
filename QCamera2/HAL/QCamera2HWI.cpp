@@ -455,7 +455,11 @@ void QCamera2HardwareInterface::release_preview_frame(
     ret = hw->processAPI(QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME, (void *)opaque);
     if (ret == NO_ERROR) {
         hw->waitAPIResult(QCAMERA_SM_EVT_RELEASE_PREVIEW_FRAME, &apiResult);
+        if (apiResult.status != NO_ERROR) {
+            ALOGE("%s: failed: status %d ", __func__, apiResult.status);
+        }
     }
+
     hw->unlockAPI();
     CDBG("%s: X ret %d", __func__, ret );
 }
@@ -592,6 +596,9 @@ void QCamera2HardwareInterface::release_recording_frame(
     ret = hw->processAPI(QCAMERA_SM_EVT_RELEASE_RECORIDNG_FRAME, (void *)opaque);
     if (ret == NO_ERROR) {
         hw->waitAPIResult(QCAMERA_SM_EVT_RELEASE_RECORIDNG_FRAME, &apiResult);
+        if (apiResult.status != NO_ERROR) {
+            ALOGE("%s: failed: status %d ", __func__, apiResult.status);
+        }
     }
     hw->unlockAPI();
     CDBG("%s: X", __func__);
@@ -2305,12 +2312,22 @@ int QCamera2HardwareInterface::storeMetaDataInBuffers(int enable)
 int QCamera2HardwareInterface::releasePreviewFrame(const void * opaque)
 {
     int32_t rc = UNKNOWN_ERROR;
-    QCameraPreviewChannel *pChannel =
-        (QCameraPreviewChannel *)m_channels[QCAMERA_CH_TYPE_PREVIEW];
-    CDBG("%s: opaque data = %p", __func__,opaque);
-    if(pChannel != NULL) {
-        rc = pChannel->releaseFrame(opaque, mStoreMetaDataInFrame > 0);
+    QCameraChannel *pChannel = NULL;
+
+    if (mParameters.isZSLMode()) {
+        pChannel = m_channels[QCAMERA_CH_TYPE_ZSL];
+    } else {
+        pChannel = m_channels[QCAMERA_CH_TYPE_PREVIEW];
     }
+
+    if (!pChannel) {
+        ALOGE("%s: failed: pChannel is NULL isZSLMode %d ", __func__,
+            mParameters.isZSLMode());
+        return UNKNOWN_ERROR;
+    }
+
+    rc = pChannel->releaseFrame(opaque, mStoreMetaDataInFrame > 0);
+
     return rc;
 }
 

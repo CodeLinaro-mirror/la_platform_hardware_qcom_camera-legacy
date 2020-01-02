@@ -65,6 +65,10 @@ public:
     virtual int32_t bufDone(mm_camera_super_buf_t *recvd_frame);
     virtual int32_t processZoomDone(preview_stream_ops_t *previewWindow,
                                     cam_crop_data_t &crop_info);
+    virtual int32_t releaseFrame(const void *opaque, bool isMetaData) {
+        ALOGE("%s: Not implemented", __func__);
+    };
+
     int32_t config();
     QCameraStream *getStreamByHandle(uint32_t streamHandle);
     uint32_t getMyHandle() const {return m_handle;};
@@ -101,6 +105,7 @@ public:
     int32_t stopAdvancedCapture(mm_camera_advanced_capture_t type);
     int32_t startAdvancedCapture(mm_camera_advanced_capture_t type);
     int32_t flushSuperbuffer(uint32_t frame_idx);
+    int32_t releaseFrame(const void *opaque, bool isMetaData);
 };
 
 // preview channel class
