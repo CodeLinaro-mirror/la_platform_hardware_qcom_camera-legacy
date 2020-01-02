@@ -2552,18 +2552,14 @@ void * QCameraCbNotifier::cbNotifyRoutine(void * data)
                               cb->msg_type);
                         cbStatus = INVALID_OPERATION;
                     }
-                    if ( cb->release_cb ) {
-                        ALOGE("%s : message type 0x%x isPreviewRunning %d, getIntialRecordingHint %d",
-                              __func__, cb->msg_type,
-                              pme->mParent->m_stateMachine.isPreviewRunning(),
-                              pme->mParent->mParameters.getIntialRecordingHint());
-                        if (!(cb->msg_type == CAMERA_MSG_PREVIEW_FRAME &&
-                            !pme->mParent->m_stateMachine.isPreviewRunning())
-                            && !(pme->mParent->mParameters.getIntialRecordingHint())
-                            && !(cb->msg_type == CAMERA_MSG_COMPRESSED_IMAGE)) {
-                                ALOGE("%s: calling release_cb", __func__);
-                                cb->release_cb(cb->user_data, cb->cookie, cbStatus);
-                            }
+                    if (cb->release_cb) {
+                        if ((cb->msg_type != CAMERA_MSG_PREVIEW_FRAME ||
+                              !pme->mParent->mParameters.isNoDisplayMode()) &&
+                              cb->msg_type != CAMERA_MSG_COMPRESSED_IMAGE) {
+                            ALOGV("%s: calling release_cb msg_type 0x%x",
+                                __func__, cb->msg_type);
+                            cb->release_cb(cb->user_data, cb->cookie, cbStatus);
+                        }
                     }
                     delete cb;
                 } else {
