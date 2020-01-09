@@ -1816,8 +1816,8 @@ QCameraMemory *QCamera2HardwareInterface::allocateStreamBuf(
 
                 bool bRecordingHint = mParameters.getRecordingHintValue();
                 bool bStoreMetaDataInFrame = mStoreMetaDataInFrame;
-                CDBG_HIGH(" CAM_STREAM_TYPE_PREVIEW :RecordingHint %d StoreMetaInframe %d", bRecordingHint, bStoreMetaDataInFrame);
-                CDBG_HIGH("CAM_STREAM_TYPE_PREVIEW ::using GBM");
+                CDBG_HIGH(" CAM_STREAM_TYPE_PREVIEW :using GBM RecordingHint %d StoreMetaInframe %d",
+                    bRecordingHint, bStoreMetaDataInFrame);
                 cam_dimension_t dim;
                 int minFPS, maxFPS;
                 QCameraGenericBufferMemory *gbmMemory = NULL;
@@ -1875,13 +1875,12 @@ QCameraMemory *QCamera2HardwareInterface::allocateStreamBuf(
         break;
     case CAM_STREAM_TYPE_SNAPSHOT:
     case CAM_STREAM_TYPE_RAW:
-    case CAM_STREAM_TYPE_METADATA:
     case CAM_STREAM_TYPE_OFFLINE_PROC:
         {
             bool bRecordingHint = mParameters.getRecordingHintValue();
             bool bStoreMetaDataInFrame = mStoreMetaDataInFrame;
-            CDBG_HIGH("CAM_STREAM_TYPE_SNAPSHOT :RecordingHint %d StoreMetaInframe %d", bRecordingHint, bStoreMetaDataInFrame);
-            CDBG_HIGH("CAM_STREAM_TYPE_SNAPSHOT ::using GBM");
+            CDBG_HIGH("stream type %d :using GBM RecordingHint %d StoreMetaInframe %d",
+                stream_type, bRecordingHint, bStoreMetaDataInFrame);
             cam_dimension_t dim;
             int minFPS, maxFPS;
             cam_format_t fmt;
@@ -1898,13 +1897,35 @@ QCameraMemory *QCamera2HardwareInterface::allocateStreamBuf(
             mem = gbmMemory;
         }
         break;
+    case CAM_STREAM_TYPE_METADATA:
+        {
+            bool bRecordingHint = mParameters.getRecordingHintValue();
+            bool bStoreMetaDataInFrame = mStoreMetaDataInFrame;
+            CDBG_HIGH("stream type CAM_STREAM_TYPE_METADATA :using GBM RecordingHint %d StoreMetaInframe %d",
+                bRecordingHint, bStoreMetaDataInFrame);
+            cam_dimension_t dim;
+            int minFPS, maxFPS;
+            cam_format_t fmt;
+            mParameters.getStreamFormat(stream_type,fmt);
+            QCameraGenericBufferMemory *gbmMemory = NULL;
+            gbmMemory = new QCameraGenericBufferMemory(mGetMemory, mCallbackCookie);
+            mParameters.getStreamDimension(stream_type, dim);
+            mParameters.getPreviewFpsRange(&minFPS, &maxFPS);
+            if (gbmMemory) {
+                gbmMemory->setStreaminfo( dim.width, dim.height, stride, scanline,
+                    CAM_FORMAT_JPEG, maxFPS,
+                    bRecordingHint, bStoreMetaDataInFrame);
+            }
+            mem = gbmMemory;
+        }
+        break;
     case CAM_STREAM_TYPE_VIDEO:
         {
             //Use uncached allocation by default
             bool bRecordingHint = mParameters.getRecordingHintValue();
             bool bStoreMetaDataInFrame = mStoreMetaDataInFrame;
-            CDBG_HIGH("CAM_STREAM_TYPE_VIDEO :RecordingHint %d StoreMetaInframe %d", bRecordingHint, bStoreMetaDataInFrame);
-            CDBG_HIGH("CAM_STREAM_TYPE_VIDEO ::using GBM");
+            CDBG_HIGH("CAM_STREAM_TYPE_VIDEO :using GBM RecordingHint %d StoreMetaInframe %d",
+                bRecordingHint, bStoreMetaDataInFrame);
             cam_dimension_t dim;
             int minFPS, maxFPS;
             QCameraGenericBufferMemory *gbmMemory = NULL;
