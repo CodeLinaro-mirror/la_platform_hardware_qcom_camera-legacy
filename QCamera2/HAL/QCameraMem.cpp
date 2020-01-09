@@ -1025,6 +1025,11 @@ int QCameraGenericBufferMemory::GetGbmFormat(
       CDBG("GBM_FORMAT_YCbCr_420_SP_VENUS");
       break;
 
+    case CAM_FORMAT_JPEG:
+      format = GBM_FORMAT_BLOB;
+      CDBG("GBM_FORMAT_BLOB");
+      break;
+
     default:
       CDBG_HIGH("%s: Format:%d not supported\n", __func__, user_format);
       break;
@@ -1245,7 +1250,7 @@ struct gbm_bo* QCameraGenericBufferMemory::AllocateGbmBufferObj(
         return NULL;
     }
 
-    CDBG_HIGH("%s gbm_bo %p queried FD = %d Format: %f => width: %d height:%d stride:%d ",
+    CDBG_HIGH("%s gbm_bo %p queried FD = %d Format: %d => width: %d height:%d stride:%d ",
         __func__,
         m_pGbmBuffObject,
         gbm_bo_get_fd(m_pGbmBuffObject),
